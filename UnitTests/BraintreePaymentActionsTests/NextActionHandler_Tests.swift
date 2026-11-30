@@ -228,7 +228,10 @@ class NextActionHandler_Tests: XCTestCase {
 
         let result = try await handler.drive()
 
-        XCTAssertEqual(paymentAction(from: result)?.status, .requiresCustomerAction)
+        guard case .threeDSecureStepRepeated(let repeated) = result else {
+            return XCTFail("Expected .threeDSecureStepRepeated, got \(result)")
+        }
+        XCTAssertEqual(repeated.status, .requiresCustomerAction)
         XCTAssertEqual(resolveCount, 1)
     }
 
@@ -256,7 +259,10 @@ class NextActionHandler_Tests: XCTestCase {
 
         let result = try await handler.drive()
 
-        XCTAssertEqual(paymentAction(from: result)?.status, .requiresCustomerAction)
+        guard case .threeDSecureStepRepeated(let repeated) = result else {
+            return XCTFail("Expected .threeDSecureStepRepeated, got \(result)")
+        }
+        XCTAssertEqual(repeated.status, .requiresCustomerAction)
         XCTAssertEqual(resolveCount, 1)
     }
 

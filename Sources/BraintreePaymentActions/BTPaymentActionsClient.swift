@@ -147,11 +147,8 @@ import BraintreeCore
         isHandlingNextAction = true
         defer { isHandlingNextAction = false }
 
-        // Shared across every customer-action step within this single handleNextAction call, so
-        // device data collection and the challenge run on the same CardinalSession — Cardinal
-        // documents a session as spanning configure/setup/continueWith together, and the existing 3DS
-        // flow relies on this same-instance contract. Built lazily (only on the first recognized 3DS
-        // nextAction), not at the top of this method, so non-3DS merchants never construct it at all.
+        // Shared across every step in this call so device data collection and the challenge use the same
+        // CardinalSession, as the existing 3DS flow does. Built lazily so non-3DS merchants never construct it.
         var threeDSecureProvider: BTPaymentActionThreeDSecureProvider?
 
         // Tracks whether this call ever actually drove a 3DS action, so the `payment-actions:verify:*`
@@ -159,10 +156,8 @@ import BraintreeCore
         // touch 3DS at all (e.g. a Payment Action that's already `.readyForConfirmation`).
         var didEngageThreeDSecure = false
 
-        // Not `[weak self]`: `handler` is a local value that never outlives this call, so there's no
-        // stored reference or retain cycle to break, and `self` is guaranteed alive for the full
-        // duration of this already-executing instance method — a `self == nil` branch here would be
-        // unreachable dead code on a public error enum.
+        // Not `[weak self]`: `handler` is local and never outlives this call, so there's no retain cycle,
+        // and `self` stays alive for the whole method.
         let handler = NextActionHandler(
             fetchPaymentAction: {
                 try await self.getPaymentAction()
@@ -191,6 +186,10 @@ import BraintreeCore
                     notifyThreeDSecureSuccess()
                 }
                 return result(from: paymentAction)
+            case .threeDSecureStepRepeated(let paymentAction):
+                // The merchant still gets `.customerActionRequired`, but 3DS didn't complete.
+                notifyThreeDSecureFailure(description: NextActionHandler.stepRepeatedDescription)
+                return result(from: paymentAction)
             case .threeDSecureCanceled(let id):
                 // The canceled/failed lifecycle event for an abandoned challenge already fired in
                 // `resolveCustomerAction`, at the point the abandonment reason (cancel vs. timeout)
@@ -199,7 +198,7 @@ import BraintreeCore
             }
         } catch {
             if didEngageThreeDSecure {
-                notifyThreeDSecureFailure(with: error)
+                notifyThreeDSecureFailure(description: error.localizedDescription)
             }
             throw error
         }
@@ -394,7 +393,7 @@ import BraintreeCore
         apiClient.sendAnalyticsEvent(BTPaymentActionAnalytics.verifySucceeded)
     }
 
-    private func notifyThreeDSecureFailure(with error: Error) {
-        apiClient.sendAnalyticsEvent(BTPaymentActionAnalytics.verifyFailed, errorDescription: error.localizedDescription)
+    private func notifyThreeDSecureFailure(description: String) {
+        apiClient.sendAnalyticsEvent(BTPaymentActionAnalytics.verifyFailed, errorDescription: description)
     }
 }
