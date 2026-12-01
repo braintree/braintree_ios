@@ -1,6 +1,6 @@
 import Foundation
 
-// Error codes associated with cards
+/// Errors that can occur when tokenizing a card.
 public enum BTCardError: Error, CustomNSError, LocalizedError, Equatable {
 
     /// 0. Unknown error
@@ -18,10 +18,12 @@ public enum BTCardError: Error, CustomNSError, LocalizedError, Equatable {
     /// 4. Failed to fetch Braintree configuration
     case fetchConfigurationFailed
 
+    /// The error domain for `BTCardError`.
     public static var errorDomain: String {
         "com.braintreepayments.BTCardClientErrorDomain"
     }
 
+    /// The numeric code for the error, matching the number in each case's description.
     public var errorCode: Int {
         switch self {
         case .unknown:
@@ -38,6 +40,7 @@ public enum BTCardError: Error, CustomNSError, LocalizedError, Equatable {
     }
 
     // swiftlint:disable line_length
+    /// The user info dictionary for the error. For `customerInputInvalid` and `cardAlreadyExists`, this contains the validation details returned by Braintree.
     public var errorUserInfo: [String: Any] {
         switch self {
         case .unknown:
@@ -56,6 +59,7 @@ public enum BTCardError: Error, CustomNSError, LocalizedError, Equatable {
 
     // MARK: - Equatable Conformance
 
+    /// Two `BTCardError` values are equal when their error codes match; associated values are ignored.
     public static func == (lhs: BTCardError, rhs: BTCardError) -> Bool {
         lhs.errorCode == rhs.errorCode
     }
