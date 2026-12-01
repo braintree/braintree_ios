@@ -956,6 +956,41 @@ class BTPaymentActionsClient_Tests: XCTestCase {
         )
     }
 
+    func testHandleNextAction_deviceDataRequestedAgain_capTrips_returnsCustomerActionRequiredAndFiresVerifyFailed() async throws {
+        let mockCardinalSession = MockCardinalSession()
+        sut.cardinalSession = mockCardinalSession
+
+        let repeatedDeviceDataAction: [String: Any] = [
+            "id": "payment-action-id",
+            "status": "REQUIRES_CUSTOMER_ACTION",
+            "nextAction": [
+                "__typename": "PaymentActionThreeDSecureAuthentication",
+                "bin": "401288"
+            ] as [String: Any]
+        ]
+
+        mockAPIClient.cannedResponseBodies = [
+            BTJSON(value: ["data": ["paymentAction": repeatedDeviceDataAction]]),
+            // The server asks for device data collection a second time after it was signaled.
+            BTJSON(value: ["data": ["signalCustomerActionComplete": ["paymentAction": repeatedDeviceDataAction]]])
+        ]
+
+        let result = try await sut.handleNextAction()
+
+        XCTAssertEqual(result.type, .customerActionRequired)
+        // Device data collection ran only once, and no event fires for the capped repeat.
+        XCTAssertEqual(mockAPIClient.postedAnalyticsEvents, [
+            BTPaymentActionAnalytics.verifyStarted,
+            BTPaymentActionAnalytics.deviceDataCollectionStarted,
+            BTPaymentActionAnalytics.deviceDataCollectionSucceeded,
+            BTPaymentActionAnalytics.verifyFailed
+        ])
+        XCTAssertEqual(
+            mockAPIClient.postedErrorDescription,
+            NextActionHandler.stepRepeatedDescription
+        )
+    }
+
     func testHandleNextAction_threeDSecureChallengeMissingMpiTransactionID_throwsWithoutCallingCardinal() async throws {
         let mockCardinalSession = MockCardinalSession()
         mockCardinalSession.actionCodeToDeliver = .success

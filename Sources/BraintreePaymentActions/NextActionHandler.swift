@@ -33,13 +33,39 @@ final class NextActionHandler {
     /// challenge-abandoned outcome that never reached a new server-recorded state.
     enum DriveResult: Equatable {
         case paymentAction(BTPaymentAction)
+
+        /// The server asked for a 3D Secure step that already ran in this call. Carries the Payment
+        /// Action as fetched, still at `requires_customer_action`.
+        case threeDSecureStepRepeated(BTPaymentAction)
+
         case threeDSecureCanceled(id: String)
     }
 
     // MARK: - Internal Properties
 
+    static let stepRepeatedDescription = "The server requested a 3D Secure step that already ran."
     static let maxProcessingAttempts = 3
     static let processingRetryDelayNanoseconds: UInt64 = 1_000_000_000
+
+    // MARK: - Private Types
+
+    private enum ResolvedStep {
+        case deviceDataCollection
+        case challenge
+
+        /// `nil` for a `nextAction` the loop doesn't drive. Exhaustive, so a new `BTNextAction` case must
+        /// be mapped here.
+        init?(_ nextAction: BTNextAction) {
+            switch nextAction {
+            case .threeDSecureAuthentication:
+                self = .deviceDataCollection
+            case .threeDSecureChallenge:
+                self = .challenge
+            case .unrecognized:
+                return nil
+            }
+        }
+    }
 
     // MARK: - Private Properties
 
@@ -75,6 +101,7 @@ final class NextActionHandler {
         var paymentAction = try await fetchPaymentAction()
         var lastVersion: Int?
         var processingAttempts = 0
+        var resolvedSteps = Set<ResolvedStep>()
 
         while true {
             if let lastVersion, let version = paymentAction.version, version < lastVersion {
@@ -104,6 +131,14 @@ final class NextActionHandler {
                 case .threeDSecureAuthentication, .threeDSecureChallenge:
                     guard let resolveCustomerAction else {
                         return .paymentAction(paymentAction)
+                    }
+
+                    // A repeated step is handed back instead of driven again.
+                    guard let step = ResolvedStep(nextAction) else {
+                        return .paymentAction(paymentAction)
+                    }
+                    guard resolvedSteps.insert(step).inserted else {
+                        return .threeDSecureStepRepeated(paymentAction)
                     }
 
                     switch try await resolveCustomerAction(nextAction) {
