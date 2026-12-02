@@ -2,6 +2,7 @@
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
 import PackageDescription
+import Foundation
 
 let package = Package(
     name: "Braintree",
@@ -62,8 +63,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/paypal/paypal-risk-ios.git", exact: "5.6.0"),
-        .package(url: "https://github.com/paypal/paypal-messages-ios.git", exact: "2.0.0"),
-        .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.4.0")
+        .package(url: "https://github.com/paypal/paypal-messages-ios.git", exact: "2.0.0")
     ],
     targets: [
         // Targets are the basic building blocks of a package. A target can define a module or a test suite.
@@ -148,3 +148,12 @@ let package = Package(
         )
     ]
 )
+
+// swift-docc-plugin is only needed to generate documentation. Adding it conditionally keeps it
+// out of the dependency graph merchants resolve when they consume the SDK.
+// Usage: BRAINTREE_DOCC=1 swift package generate-documentation ...
+if ProcessInfo.processInfo.environment["BRAINTREE_DOCC"] != nil {
+    package.dependencies.append(
+        .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.4.0")
+    )
+}
