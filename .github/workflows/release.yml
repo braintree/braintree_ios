@@ -182,41 +182,11 @@ jobs:
       - name: Publish reference docs
         run: |
           set -euo pipefail
-          bundle install
-          brew install sourcekitten
+          # Build one combined DocC site for this version at ./${RELEASE_VERSION}
+          scripts/build_docs.sh "${RELEASE_VERSION}" "${PWD}/${RELEASE_VERSION}"
 
-          # run sourcekitten on each Swift module individually
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreeCore -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-core.json
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreeSEPADirectDebit -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-sepa-direct-debit.json
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreeAmericanExpress -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-american-express.json
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreeDataCollector -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-data-collector.json
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreeApplePay -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-apple-pay.json
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreeLocalPayment -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-local-payment.json
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreeThreeDSecure -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-three-d-secure.json
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreeCard -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-card.json
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreePayPal -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-paypal.json
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreeVenmo -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-venmo.json
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreePayPalMessaging -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-paypal-messaging.json
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreeShopperInsights -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-shopper-insights.json
-          sourcekitten doc -- -project Braintree.xcodeproj -scheme BraintreeUIComponents -destination 'name=iPhone 16,platform=iOS Simulator' > braintree-ui-components.json
-
-          # merge sourcekitten output
-          jq -s '.[0] + .[1] + .[2] + .[3] + .[4] + .[5] + .[6] + .[7] + .[8] + .[9] + .[10] + .[11] + .[12]' braintree-core.json braintree-sepa-direct-debit.json braintree-american-express.json braintree-data-collector.json braintree-apple-pay.json braintree-local-payment.json braintree-three-d-secure.json braintree-card.json braintree-paypal.json braintree-venmo.json braintree-paypal-messaging.json braintree-shopper-insights.json braintree-ui-components.json > swiftDoc.json
-
-          bundle exec jazzy \
-            --sourcekitten-sourcefile swiftDoc.json \
-            --author Braintree \
-            --author_url http://braintreepayments.com \
-            --github_url https://github.com/braintree/braintree_ios \
-            --github-file-prefix "https://github.com/braintree/braintree_ios/tree/${RELEASE_VERSION}" \
-            --theme fullwidth \
-            --output "${RELEASE_VERSION}"
-
-          # Clean up JSON build artifacts
-          rm -f braintree-*.json swiftDoc.json
-          
           # Publish from a separate worktree so tracked files rewritten by
-          # xcodebuild/sourcekitten in this checkout can't block anything.
+          # xcodebuild in this checkout can't block anything.
           GH_PAGES_DIR="${RUNNER_TEMP}/gh-pages"
           git fetch origin gh-pages
           git worktree add -B gh-pages "${GH_PAGES_DIR}" origin/gh-pages
