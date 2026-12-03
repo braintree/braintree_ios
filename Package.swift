@@ -2,7 +2,6 @@
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
 import PackageDescription
-import Foundation
 
 let package = Package(
     name: "Braintree",
@@ -148,12 +147,3 @@ let package = Package(
         )
     ]
 )
-
-// swift-docc-plugin is only needed to generate documentation. Adding it conditionally keeps it
-// out of the dependency graph merchants resolve when they consume the SDK.
-// Usage: BRAINTREE_DOCC=1 swift package generate-documentation ...
-if ProcessInfo.processInfo.environment["BRAINTREE_DOCC"] != nil {
-    package.dependencies.append(
-        .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.4.0")
-    )
-}
