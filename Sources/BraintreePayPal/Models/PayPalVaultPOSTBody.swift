@@ -33,7 +33,6 @@ struct PayPalVaultPOSTBody: Encodable {
     init(
         payPalRequest: BTPayPalVaultRequest,
         configuration: BTConfiguration,
-        isPayPalAppInstalled: Bool,
         universalLink: URL?,
         fallbackURLScheme: String?
     ) {
@@ -49,7 +48,7 @@ struct PayPalVaultPOSTBody: Encodable {
             self.userAuthenticationEmail = userAuthenticationEmail
         }
         
-        if let universalLink, payPalRequest.enablePayPalAppSwitch, isPayPalAppInstalled {
+        if let universalLink, payPalRequest.enablePayPalAppSwitch {
             self.enablePayPalAppSwitch = payPalRequest.enablePayPalAppSwitch
             self.osType = UIDevice.current.systemName
             self.osVersion = UIDevice.current.systemVersion

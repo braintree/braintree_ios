@@ -52,7 +52,6 @@ struct PayPalCheckoutPOSTBody: Encodable {
     init(
         payPalRequest: BTPayPalCheckoutRequest,
         configuration: BTConfiguration,
-        isPayPalAppInstalled: Bool,
         universalLink: URL?,
         fallbackURLScheme: String?
     ) {
@@ -146,7 +145,7 @@ struct PayPalCheckoutPOSTBody: Encodable {
         self.cancelURL = BTCoreConstants.callbackURLScheme + "://\(PayPalRequestConstants.callbackURLHostAndPath)cancel"
         self.experienceProfile = PayPalExperienceProfile(payPalRequest: payPalRequest, configuration: configuration)
         
-        if let universalLink, payPalRequest.enablePayPalAppSwitch, isPayPalAppInstalled {
+        if let universalLink, payPalRequest.enablePayPalAppSwitch {
             self.enablePayPalAppSwitch = payPalRequest.enablePayPalAppSwitch
             self.osType = UIDevice.current.systemName
             self.osVersion = UIDevice.current.systemVersion

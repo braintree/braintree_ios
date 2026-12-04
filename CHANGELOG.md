@@ -1,5 +1,10 @@
 # Braintree iOS SDK Release Notes
 
+## unreleased
+* BraintreePayPal
+    * PayPal App Switch no longer uses `canOpenURL` to check whether the PayPal app is installed before requesting App Switch
+    * App Switch is now attempted with `UIApplication.open` using the `universalLinksOnly` option; if the universal link does not open the PayPal app, the flow falls back to `ASWebAuthenticationSession` (instead of the default browser)
+
 ## 7.14.0 (2026-11-10)
 * Remove CocoaPods support -- `Braintree.podspec` has been deleted and CocoaPods integration artifacts removed from the SDK, please migrate to a supported package manager
 * Fix `Braintree_Static.xcframework.zip` release asset missing `BraintreeUIComponents`

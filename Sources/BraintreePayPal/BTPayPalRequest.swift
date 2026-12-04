@@ -25,7 +25,6 @@ protocol BTPayPalRequest {
     
     func encodedPostBodyWith(
         configuration: BTConfiguration,
-        isPayPalAppInstalled: Bool,
         universalLink: URL?,
         fallbackURLScheme: String?
     ) -> Encodable

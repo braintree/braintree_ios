@@ -6,6 +6,14 @@ import BraintreeCore
 import BraintreeDataCollector
 #endif
 
+/// Result of attempting to open the PayPal app with the App Switch universal link
+enum PayPalAppSwitchResult {
+    /// The PayPal app was opened and the user returned to the merchant app via App Switch
+    case returned(BTPayPalAccountNonce)
+    /// The universal link did not open the PayPal app (e.g. the app is not installed)
+    case notOpened(redirectURL: URL)
+}
+
 // swiftlint:disable type_body_length file_length
 @objc public class BTPayPalClient: BTWebAuthenticationSessionClient {
     
@@ -340,8 +348,14 @@ import BraintreeDataCollector
         return try await performSwitchRequest(appSwitchURL: url, paymentType: paymentType)
     }
 
-    func invokedOpenURLSuccessfully(_ success: Bool, url: URL, completion: @escaping (BTPayPalAccountNonce?, Error?) -> Void) {
+    func invokedOpenURLSuccessfully(
+        _ success: Bool,
+        url: URL,
+        completion: @escaping (Result<PayPalAppSwitchResult, Error>) -> Void
+    ) {
         if success {
+            /// The universal link opened the PayPal app. The flow continues in the PayPal app and
+            /// completes when the merchant app receives the return URL in `handleReturnURL(_:)`.
             apiClient.sendAnalyticsEvent(
                 BTPayPalAnalytics.appSwitchSucceeded,
                 applicationState: UIApplication.shared.applicationStateString,
@@ -355,9 +369,19 @@ import BraintreeDataCollector
                 recurringBillingPlanType: recurringBillingPlanType,
                 shouldRequestBillingAgreement: shouldRequestBillingAgreement
             )
+            /// Keep this client and its completion until the PayPal app returns to the merchant app.
+            /// `handleReturnURL(_:)` calls the completion with the nonce or the error.
             BTPayPalClient.payPalClient = self
-            appSwitchCompletion = completion
+            appSwitchCompletion = { nonce, error in
+                if let error {
+                    completion(.failure(error))
+                } else if let nonce {
+                    completion(.success(.returned(nonce)))
+                }
+            }
         } else {
+            /// The universal link did not open the PayPal app (e.g. the app is not installed).
+            /// Return `.notOpened` so the caller falls back to `ASWebAuthenticationSession` with the same URL.
             apiClient.sendAnalyticsEvent(
                 BTPayPalAnalytics.appSwitchFailed,
                 applicationState: UIApplication.shared.applicationStateString,
@@ -371,14 +395,17 @@ import BraintreeDataCollector
                 recurringBillingPlanType: recurringBillingPlanType,
                 shouldRequestBillingAgreement: shouldRequestBillingAgreement
             )
-            
-            openURLInDefaultBrowser(url, completion: completion)
+
+            /// No App Switch is in progress anymore, so allow future App Switch attempts
+            hasOpenedURL = false
+            completion(.success(.notOpened(redirectURL: url)))
         }
     }
-    
-    private func openURLInDefaultBrowser(_ url: URL, completion: @escaping (BTPayPalAccountNonce?, Error?) -> Void) {
+
+    /// Sends a `web-authentication-session-switch:*` event for the App Switch fallback to `ASWebAuthenticationSession`.
+    private func sendWebAuthenticationSessionEvent(_ eventName: String, url: URL) {
         apiClient.sendAnalyticsEvent(
-            BTPayPalAnalytics.defaultBrowserStarted,
+            eventName,
             applicationState: UIApplication.shared.applicationStateString,
             appSwitchURL: url,
             contextID: contextID,
@@ -391,41 +418,6 @@ import BraintreeDataCollector
             shopperSessionID: payPalRequest?.shopperSessionID,
             shouldRequestBillingAgreement: shouldRequestBillingAgreement
         )
-        
-        application.open(url, options: [:]) { success in
-            self.invokedOpenURLInDefaultBrowser(success, url: url, completion: completion)
-        }
-    }
-    
-    func invokedOpenURLInDefaultBrowser(
-        _ isSuccess: Bool,
-        url: URL,
-        completion: @escaping (BTPayPalAccountNonce?, Error?) -> Void
-    ) {
-        let eventName = isSuccess ? BTPayPalAnalytics.defaultBrowserSucceeded : BTPayPalAnalytics.defaultBrowserFailed
-
-        apiClient.sendAnalyticsEvent(
-            eventName,
-            applicationState: UIApplication.shared.applicationStateString,
-            appSwitchURL: url,
-            contextID: contextID,
-            contextType: contextType,
-            didEnablePayPalAppSwitch: payPalRequest?.enablePayPalAppSwitch,
-            didPayPalServerAttemptAppSwitch: didPayPalServerAttemptAppSwitch,
-            fundingSource: fundingSource?.rawValue,
-            isVaultRequest: isVaultRequest,
-            recurringBillingPlanType: recurringBillingPlanType,
-            shouldRequestBillingAgreement: shouldRequestBillingAgreement
-        )
-
-        if isSuccess {
-            BTPayPalClient.payPalClient = self
-            appSwitchCompletion = completion
-        } else {
-            hasOpenedURL = false
-            notifyFailure(with: BTPayPalError.appSwitchFailed)
-            completion(nil, BTPayPalError.appSwitchFailed)
-        }
     }
 
     // MARK: - App Switch Methods
@@ -508,7 +500,6 @@ import BraintreeDataCollector
 
         let parameters = request.encodedPostBodyWith(
             configuration: configuration,
-            isPayPalAppInstalled: self.application.isPayPalAppInstalled(),
             universalLink: self.universalLink,
             fallbackURLScheme: self.fallbackURLScheme
         )
@@ -532,18 +523,15 @@ import BraintreeDataCollector
                 self.clientMetadataIDs[contextID] = correlationID
             }
 
-            switch approvalURL.redirectType {
-            case .payPalApp(let url):
-                self.didPayPalServerAttemptAppSwitch = true
-                guard (self.isVaultRequest ? approvalURL.baToken : approvalURL.ecToken) != nil else {
-                    throw self.isVaultRequest ? BTPayPalError.missingBAToken : BTPayPalError.missingECToken
-                }
-                let merchantID = json["merchantId"].asString()
-                return try await self.launchPayPalApp(with: url, merchantID: merchantID)
-            case .webBrowser(let url):
-                self.didPayPalServerAttemptAppSwitch = false
-                return try await self.handlePayPalRequest(with: url, paymentType: request.paymentType)
-            }
+            self.didPayPalServerAttemptAppSwitch = approvalURL.redirectType.isPayPalApp
+
+            return try await self.handleRedirect(
+                approvalURL.redirectType,
+                approvalURL: approvalURL,
+                merchantID: json["merchantId"].asString(),
+                paymentType: request.paymentType,
+                isVaultRequest: self.isVaultRequest
+            )
         } catch let error as NSError {
             guard let jsonResponseBody = error.userInfo[BTCoreConstants.jsonResponseBodyKey] as? BTJSON else {
                 // BTPayPalErrors analytic events already fired, ignore and only send unknown errors
@@ -563,6 +551,42 @@ import BraintreeDataCollector
         }
     }
     
+    /// Routes the approval URL returned by the gateway to the PayPal app or to the web flow.
+    /// If the App Switch universal link does not open the PayPal app, the same URL is routed again as a web redirect.
+    private func handleRedirect(
+        _ redirectType: PayPalRedirectType,
+        approvalURL: BTPayPalApprovalURLParser,
+        merchantID: String?,
+        paymentType: BTPayPalPaymentType,
+        isVaultRequest: Bool
+    ) async throws -> BTPayPalAccountNonce {
+        switch redirectType {
+        case .payPalApp(let url):
+            guard (isVaultRequest ? approvalURL.baToken : approvalURL.ecToken) != nil else {
+                throw isVaultRequest ? BTPayPalError.missingBAToken : BTPayPalError.missingECToken
+            }
+
+            switch try await launchPayPalApp(with: url, merchantID: merchantID) {
+            case .returned(let nonce):
+                return nonce
+            case .notOpened(let redirectURL):
+                /// The universal link did not open the PayPal app (e.g. the app is not installed),
+                /// so fall back to the in-app browser flow using the same approval URL.
+                sendWebAuthenticationSessionEvent(BTPayPalAnalytics.webAuthenticationSessionStarted, url: redirectURL)
+                return try await handleRedirect(
+                    .webBrowser(url: redirectURL),
+                    approvalURL: approvalURL,
+                    merchantID: merchantID,
+                    paymentType: paymentType,
+                    isVaultRequest: isVaultRequest
+                )
+            }
+
+        case .webBrowser(let url):
+            return try await handlePayPalRequest(with: url, paymentType: paymentType)
+        }
+    }
+
     private func getFundingSource(from request: BTPayPalRequest) -> BTPayPalFundingSource {
         if let checkoutRequest = request as? BTPayPalCheckoutRequest {
             if checkoutRequest.offerCredit { return .credit }
@@ -572,14 +596,10 @@ import BraintreeDataCollector
         return .payPal
     }
 
-    private func launchPayPalApp(with payPalAppRedirectURL: URL, merchantID: String? = nil) async throws -> BTPayPalAccountNonce {
+    private func launchPayPalApp(with payPalAppRedirectURL: URL, merchantID: String? = nil) async throws -> PayPalAppSwitchResult {
         try await withCheckedThrowingContinuation { continuation in
-            launchPayPalApp(with: payPalAppRedirectURL, merchantID: merchantID) { nonce, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                } else if let nonce {
-                    continuation.resume(returning: nonce)
-                }
+            launchPayPalApp(with: payPalAppRedirectURL, merchantID: merchantID) { result in
+                continuation.resume(with: result)
             }
         }
     }
@@ -587,7 +607,7 @@ import BraintreeDataCollector
     private func launchPayPalApp(
         with payPalAppRedirectURL: URL,
         merchantID: String? = nil,
-        completion: @escaping (BTPayPalAccountNonce?, Error?) -> Void
+        completion: @escaping (Result<PayPalAppSwitchResult, Error>) -> Void
     ) {
         /// Prevent multiple calls to open the app
         guard !hasOpenedURL else {
@@ -640,7 +660,7 @@ import BraintreeDataCollector
 
         guard let redirectURL = urlComponents?.url else {
             self.notifyFailure(with: BTPayPalError.invalidURL("Unable to construct PayPal app redirect URL."))
-            completion(nil, BTPayPalError.invalidURL("Unable to construct PayPal app redirect URL."))
+            completion(.failure(BTPayPalError.invalidURL("Unable to construct PayPal app redirect URL.")))
             hasOpenedURL = false
             return
         }
@@ -716,37 +736,34 @@ import BraintreeDataCollector
             } sessionDidAppear: { [self] didAppear in
                 contextID = extractToken(from: appSwitchURL)
 
-                if didAppear {
-                    apiClient.sendAnalyticsEvent(
-                        BTPayPalAnalytics.browserPresentationSucceeded,
-                        applicationState: UIApplication.shared.applicationStateString,
-                        appSwitchURL: appSwitchURL,
-                        contextID: contextID,
-                        contextType: contextType,
-                        didEnablePayPalAppSwitch: payPalRequest?.enablePayPalAppSwitch,
-                        didPayPalServerAttemptAppSwitch: didPayPalServerAttemptAppSwitch,
-                        fundingSource: fundingSource?.rawValue,
-                        isConfigFromCache: isConfigFromCache,
-                        isVaultRequest: isVaultRequest,
-                        recurringBillingPlanType: recurringBillingPlanType,
-                        shopperSessionID: payPalRequest?.shopperSessionID,
-                        shouldRequestBillingAgreement: shouldRequestBillingAgreement
-                    )
-                } else {
-                    apiClient.sendAnalyticsEvent(
-                        BTPayPalAnalytics.browserPresentationFailed,
-                        applicationState: UIApplication.shared.applicationStateString,
-                        appSwitchURL: appSwitchURL,
-                        contextID: contextID,
-                        contextType: contextType,
-                        didEnablePayPalAppSwitch: payPalRequest?.enablePayPalAppSwitch,
-                        didPayPalServerAttemptAppSwitch: didPayPalServerAttemptAppSwitch,
-                        fundingSource: fundingSource?.rawValue,
-                        isVaultRequest: isVaultRequest,
-                        recurringBillingPlanType: recurringBillingPlanType,
-                        shopperSessionID: payPalRequest?.shopperSessionID,
-                        shouldRequestBillingAgreement: shouldRequestBillingAgreement
-                    )
+                let eventName = didAppear
+                    ? BTPayPalAnalytics.browserPresentationSucceeded
+                    : BTPayPalAnalytics.browserPresentationFailed
+                let configFromCache = didAppear ? isConfigFromCache : nil
+
+                apiClient.sendAnalyticsEvent(
+                    eventName,
+                    applicationState: UIApplication.shared.applicationStateString,
+                    appSwitchURL: appSwitchURL,
+                    contextID: contextID,
+                    contextType: contextType,
+                    didEnablePayPalAppSwitch: payPalRequest?.enablePayPalAppSwitch,
+                    didPayPalServerAttemptAppSwitch: didPayPalServerAttemptAppSwitch,
+                    fundingSource: fundingSource?.rawValue,
+                    isConfigFromCache: configFromCache,
+                    isVaultRequest: isVaultRequest,
+                    recurringBillingPlanType: recurringBillingPlanType,
+                    shopperSessionID: payPalRequest?.shopperSessionID,
+                    shouldRequestBillingAgreement: shouldRequestBillingAgreement
+                )
+
+                /// The web session only runs with `didPayPalServerAttemptAppSwitch == true` when it is the
+                /// fallback for an App Switch universal link that did not open the PayPal app.
+                if didPayPalServerAttemptAppSwitch == true {
+                    let webAuthenticationSessionEventName = didAppear
+                        ? BTPayPalAnalytics.webAuthenticationSessionSucceeded
+                        : BTPayPalAnalytics.webAuthenticationSessionFailed
+                    sendWebAuthenticationSessionEvent(webAuthenticationSessionEventName, url: appSwitchURL)
                 }
             } sessionDidCancel: { [self] in
                 contextID = extractToken(from: appSwitchURL)
