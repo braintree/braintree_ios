@@ -214,12 +214,17 @@ class BTThreeDSecureRequest_Tests: XCTestCase {
             email: "tester@example.com",
             exemptionRequested: true,
             mobilePhoneNumber: "5151234321",
-            shippingMethod: .priority
+            shippingMethod: .priority,
+            surchargeAmount: "1.50",
+            transferType: .personToPerson
         )
 
         //Same as billingAddress
         
         let params = try! ThreeDSecurePOSTBody(request: threeDSecureRequest).toDictionary()
+
+        XCTAssertEqual(params["surchargeAmount"] as? String, "1.50")
+        XCTAssertEqual(params["transferType"] as? String, "person_to_person")
 
         let additionalInfoDict = params["additionalInfo"] as! [String: Any]
             
@@ -303,4 +308,60 @@ class BTThreeDSecureRequest_Tests: XCTestCase {
         XCTAssertEqual(additionalInfoDict["productCode"] as? String, "AIR")
     }
 
+    // MARK: - Transfer Type & Surcharge Amount
+
+    func testTransferType_whenNotSet_defaultsToUnspecifiedAndOmittedFromBody() throws {
+        let request = BTThreeDSecureRequest(amount: "10.00", nonce: "fake-nonce")
+
+        XCTAssertEqual(request.transferType, .unspecified)
+        XCTAssertNil(request.transferType.stringValue)
+        XCTAssertNil(request.surchargeAmount)
+
+        let params = try ThreeDSecurePOSTBody(request: request).toDictionary()
+        XCTAssertNil(params["transferType"])
+        XCTAssertNil(params["surchargeAmount"])
+    }
+
+    func testTransferType_stringValues_matchGatewayValues() {
+        let expected: [BTThreeDSecureTransferType: String] = [
+            .accountToAccount: "account_to_account",
+            .agentCashOut: "agent_cash_out",
+            .boletoTicket: "boleto_ticket",
+            .businessToBusiness: "business_to_business",
+            .creditCardBillPayment: "credit_card_bill_payment",
+            .fundDisbursement: "fund_disbursement",
+            .fundTransfer: "fund_transfer",
+            .merchantDisbursement: "merchant_disbursement",
+            .ownDebitPrepaidTransfer: "own_debit_prepaid_transfer",
+            .payrollDisbursement: "payroll_disbursement",
+            .personToPerson: "person_to_person",
+            .personToPersonBankInitiated: "person_to_person_bank_initiated",
+            .personToPersonCardAccount: "person_to_person_card_account",
+            .prepaidTopUp: "prepaid_top_up",
+            .walletTransfer: "wallet_transfer"
+        ]
+
+        for (transferType, value) in expected {
+            XCTAssertEqual(transferType.stringValue, value)
+        }
+    }
+
+    func testPOSTBody_whenTransferTypeAndSurchargeAmountSet_encodesAsTopLevelFields() throws {
+        let request = BTThreeDSecureRequest(
+            amount: "10.00",
+            nonce: "fake-nonce",
+            surchargeAmount: "0.50",
+            transferType: .walletTransfer
+        )
+
+        let data = try JSONEncoder().encode(ThreeDSecurePOSTBody(request: request))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+        XCTAssertEqual(json["transferType"] as? String, "wallet_transfer")
+        XCTAssertEqual(json["surchargeAmount"] as? String, "0.50")
+
+        let additionalInfo = try XCTUnwrap(json["additionalInfo"] as? [String: Any])
+        XCTAssertNil(additionalInfo["transferType"])
+        XCTAssertNil(additionalInfo["surchargeAmount"])
+    }
 }

@@ -24,6 +24,8 @@ import BraintreeCore
     let renderTypes: [BTThreeDSecureRenderType]?
     let requestedExemptionType: BTThreeDSecureRequestedExemptionType
     let shippingMethod: BTThreeDSecureShippingMethod
+    let surchargeAmount: String?
+    let transferType: BTThreeDSecureTransferType
     let uiType: BTThreeDSecureUIType
     let v2UICustomization: BTThreeDSecureV2UICustomization?
     let requestorAppURL: String?
@@ -50,6 +52,8 @@ import BraintreeCore
     ///    - renderTypes: Optional: List of all the render types that the device supports for displaying specific challenge user interfaces within the 3D Secure challenge. When using `BTThreeDSecureUIType.both` or `BTThreeDSecureUIType.html`, all `BTThreeDSecureRenderType` options must be set. When using `BTThreeDSecureUIType.native`, all `BTThreeDSecureRenderType` options except `.html` must be set.
     ///    - requestedExemptionType: Optional. The exemption type to be requested. If an exemption is requested and the exemption's conditions are satisfied, then it will be applied.
     ///    - shippingMethod: Optional. The shipping method chosen for the transaction.
+    ///    - surchargeAmount: Optional. The surcharge amount applied to the transaction.
+    ///    - transferType: Optional. The account funding transaction (AFT) transfer type for the transaction.
     ///    - uiType: Optional: Sets all UI types that the device supports for displaying specific challenge user interfaces in the 3D Secure challenge. Defaults to `.both`.
     ///    - v2UICustomization: Optional. UI Customization for 3DS2 challenge views.
     ///    - requestorAppURL: Optional. Three DS Requester APP URL Merchant app declaring their URL within the CReq message
@@ -71,6 +75,8 @@ import BraintreeCore
         renderTypes: [BTThreeDSecureRenderType]? = nil,
         requestedExemptionType: BTThreeDSecureRequestedExemptionType = .unspecified,
         shippingMethod: BTThreeDSecureShippingMethod = .unspecified,
+        surchargeAmount: String? = nil,
+        transferType: BTThreeDSecureTransferType = .unspecified,
         uiType: BTThreeDSecureUIType = .both,
         v2UICustomization: BTThreeDSecureV2UICustomization? = nil,
         requestorAppURL: String? = nil
@@ -91,6 +97,8 @@ import BraintreeCore
         self.renderTypes = renderTypes
         self.requestedExemptionType = requestedExemptionType
         self.shippingMethod = shippingMethod
+        self.surchargeAmount = surchargeAmount
+        self.transferType = transferType
         self.uiType = uiType
         self.v2UICustomization = v2UICustomization
         self.requestorAppURL = requestorAppURL

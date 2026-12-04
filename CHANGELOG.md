@@ -1,5 +1,9 @@
 # Braintree iOS SDK Release Notes
 
+## unreleased
+* BraintreeThreeDSecure
+  * Add `transferType` (`BTThreeDSecureTransferType`) and `surchargeAmount` to `BTThreeDSecureRequest` to support account funding transactions (AFT) and surcharging in 3DS lookup requests
+
 ## 7.14.0 (2026-11-10)
 * Remove CocoaPods support -- `Braintree.podspec` has been deleted and CocoaPods integration artifacts removed from the SDK, please migrate to a supported package manager
 * Fix `Braintree_Static.xcframework.zip` release asset missing `BraintreeUIComponents`
