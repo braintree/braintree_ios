@@ -15,6 +15,8 @@ struct ThreeDSecurePOSTBody: Encodable {
     let exemptionRequested: Bool
     let requestedExemptionType: String?
     let requestedThreeDSecureVersion: String = "2"
+    let surchargeAmount: String?
+    let transferType: String?
 
     init(request: BTThreeDSecureRequest) {
         self.requestedExemptionType = request.requestedExemptionType.stringValue
@@ -24,6 +26,8 @@ struct ThreeDSecurePOSTBody: Encodable {
         self.challengeRequested = request.challengeRequested
         self.amount = request.amount
         self.exemptionRequested = request.exemptionRequested
+        self.surchargeAmount = request.surchargeAmount
+        self.transferType = request.transferType.stringValue
         
         self.customFields = request.customFields
         self.cardAdd = request.cardAddChallengeRequested ? true : nil
@@ -46,6 +50,8 @@ struct ThreeDSecurePOSTBody: Encodable {
         case exemptionRequested
         case requestedExemptionType
         case requestedThreeDSecureVersion
+        case surchargeAmount
+        case transferType
     }
     
     // MARK: - AdditionalInfo
