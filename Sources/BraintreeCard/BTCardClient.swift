@@ -3,7 +3,7 @@ import BraintreeCore
 
 /// Tokenizes cards with Braintree, exchanging raw card details for a payment method nonce.
 ///
-/// Create a client with a client token or tokenization key, then pass a ``BTCard`` to `tokenize`.
+/// Create a client with a client token or tokenization key, then pass a `BTCard` to `tokenize`.
 @objc public class BTCardClient: NSObject {
 
     // MARK: - Internal Properties
