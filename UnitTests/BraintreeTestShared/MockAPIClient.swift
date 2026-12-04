@@ -27,6 +27,8 @@ public class MockAPIClient: BTAPIClient {
     public var postedIsPayPalAppInstalled: Bool? = nil
     public var postedDidEnablePayPalAppSwitch: Bool? = nil
     public var postedDidPayPalServerAttemptAppSwitch: Bool? = nil
+    /// `didPayPalServerAttemptAppSwitch` value sent with each analytics event, keyed by event name
+    public var postedDidPayPalServerAttemptAppSwitchByEvent: [String: Bool?] = [:]
     public var postedErrorDescription: String? = nil
     public var postedContextType: String? = nil
     public var postedFundingSource: String? = nil
@@ -166,6 +168,7 @@ public class MockAPIClient: BTAPIClient {
         postedShopperSessionID = shopperSessionID
         postedDidEnablePayPalAppSwitch = didEnablePayPalAppSwitch
         postedDidPayPalServerAttemptAppSwitch = didPayPalServerAttemptAppSwitch
+        postedDidPayPalServerAttemptAppSwitchByEvent[eventName] = didPayPalServerAttemptAppSwitch
         postedErrorDescription = errorDescription
         postedContextType = contextType
         postedFundingSource = fundingSource

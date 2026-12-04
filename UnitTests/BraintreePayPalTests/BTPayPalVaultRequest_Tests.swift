@@ -108,7 +108,7 @@ class BTPayPalVaultRequest_Tests: XCTestCase {
             userAuthenticationEmail: "sally@gmail.com"
         )
         
-        guard let parameters = try? request.encodedPostBodyWith(configuration: configuration, isPayPalAppInstalled: true, universalLink: URL(string: "some-url")!).toDictionary() else {
+        guard let parameters = try? request.encodedPostBodyWith(configuration: configuration, universalLink: URL(string: "some-url")!).toDictionary() else {
             XCTFail()
             return
         }
@@ -124,7 +124,7 @@ class BTPayPalVaultRequest_Tests: XCTestCase {
             enablePayPalAppSwitch: true
         )
         
-        guard let parameters = try? request.encodedPostBodyWith(configuration: configuration, isPayPalAppInstalled: true, universalLink:  URL(string: "some-merchant-url")!)
+        guard let parameters = try? request.encodedPostBodyWith(configuration: configuration, universalLink:  URL(string: "some-merchant-url")!)
             .toDictionary() else {
                 XCTFail()
                 return
@@ -340,7 +340,7 @@ class BTPayPalVaultRequest_Tests: XCTestCase {
         request.recurringBillingDetails = recurringBillingDetails
         request.recurringBillingPlanType = .subscription
                 
-        guard let parameters = try? request.encodedPostBodyWith(configuration: configuration, isPayPalAppInstalled: true, universalLink: URL(string: "some-url")).toDictionary() else {
+        guard let parameters = try? request.encodedPostBodyWith(configuration: configuration, universalLink: URL(string: "some-url")).toDictionary() else {
             XCTFail()
             return
         }
@@ -380,7 +380,6 @@ class BTPayPalVaultRequest_Tests: XCTestCase {
         
         guard let parameters = try? request.encodedPostBodyWith(
             configuration: configuration,
-            isPayPalAppInstalled: true,
             universalLink: URL(string: "https://example.com")!,
             fallbackURLScheme: "myapp"
         ).toDictionary() else {
@@ -398,7 +397,6 @@ class BTPayPalVaultRequest_Tests: XCTestCase {
         
         guard let parameters = try? request.encodedPostBodyWith(
             configuration: configuration,
-            isPayPalAppInstalled: true,
             universalLink: URL(string: "https://example.com")!,
             fallbackURLScheme: nil
         ).toDictionary() else {
@@ -416,7 +414,6 @@ class BTPayPalVaultRequest_Tests: XCTestCase {
         
         guard let parameters = try? request.encodedPostBodyWith(
             configuration: configuration,
-            isPayPalAppInstalled: true,
             universalLink: URL(string: "https://example.com")!,
             fallbackURLScheme: "myapp"
         ).toDictionary() else {
