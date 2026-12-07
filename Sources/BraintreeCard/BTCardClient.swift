@@ -1,7 +1,9 @@
 import Foundation
 import BraintreeCore
 
-/// Used to process cards
+/// Tokenizes cards with Braintree, exchanging raw card details for a payment method nonce.
+///
+/// Create a client with a client token or tokenization key, then pass a `BTCard` to `tokenize`.
 @objc public class BTCardClient: NSObject {
 
     // MARK: - Internal Properties
@@ -26,7 +28,7 @@ import BraintreeCore
     /// - Parameters:
     ///    - card: The card to tokenize.
     ///    - completion: A completion block that is invoked when card tokenization has completed. If tokenization succeeds,
-    ///    `tokenize` will contain a nonce and `error` will be `nil`; if it fails, `tokenize` will be `nil` and `error`will describe the failure.
+    ///    the `BTCardNonce` will be non-`nil` and `error` will be `nil`; if it fails, the `BTCardNonce` will be `nil` and `error` will describe the failure.
     @objc(tokenizeCard:completion:)
     public func tokenize(_ card: BTCard, completion: @escaping (BTCardNonce?, Error?) -> Void) {
         Task { @MainActor in
