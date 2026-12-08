@@ -17,12 +17,11 @@ enum BTPaymentActionGraphQLFields {
      version
      nextAction {
       __typename
-      ... on PaymentActionThreeDSecureAuthentication {
+      ... on PaymentActionThreeDSecureInitiationAction {
        bin
       }
-      ... on PaymentActionThreeDSecureChallenge {
+      ... on PaymentActionThreeDSecureChallengeAction {
        acsUrl
-       acsRenderingType
        challengePayload
        mpiTransactionId
       }

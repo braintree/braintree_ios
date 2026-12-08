@@ -23,7 +23,7 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
 
     func testResolve_threeDSecureAuthentication_returnsTypedCase() throws {
         let json = BTJSON(value: [
-            "__typename": "PaymentActionThreeDSecureAuthentication",
+            "__typename": "PaymentActionThreeDSecureInitiationAction",
             "bin": "401288"
         ] as [String: Any])
 
@@ -36,7 +36,7 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
     }
 
     func testResolve_threeDSecureAuthentication_missingBin_throwsDecodingFailure() {
-        let json = BTJSON(value: ["__typename": "PaymentActionThreeDSecureAuthentication"] as [String: Any])
+        let json = BTJSON(value: ["__typename": "PaymentActionThreeDSecureInitiationAction"] as [String: Any])
 
         XCTAssertThrowsError(try registry.resolve(json: json)) { error in
             XCTAssertEqual(error as? BTPaymentActionError, .decodingFailure)
@@ -45,9 +45,8 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
 
     func testResolve_threeDSecureChallenge_returnsTypedCase() throws {
         let json = BTJSON(value: [
-            "__typename": "PaymentActionThreeDSecureChallenge",
+            "__typename": "PaymentActionThreeDSecureChallengeAction",
             "acsUrl": "https://acs.example.com",
-            "acsRenderingType": "otp",
             "challengePayload": "payload-data",
             "mpiTransactionId": "mpi-txn-1"
         ] as [String: Any])
@@ -59,7 +58,6 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
             .threeDSecureChallenge(
                 BTPaymentActionThreeDSecureChallengeNextAction(
                     acsURL: URL(string: "https://acs.example.com")!,
-                    acsRenderingType: "otp",
                     challengePayload: "payload-data",
                     mpiTransactionID: "mpi-txn-1"
                 )
@@ -69,7 +67,7 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
 
     func testResolve_threeDSecureChallenge_withoutOptionalFields_succeeds() throws {
         let json = BTJSON(value: [
-            "__typename": "PaymentActionThreeDSecureChallenge",
+            "__typename": "PaymentActionThreeDSecureChallengeAction",
             "acsUrl": "https://acs.example.com",
             "challengePayload": "payload-data"
         ] as [String: Any])
@@ -81,7 +79,6 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
             .threeDSecureChallenge(
                 BTPaymentActionThreeDSecureChallengeNextAction(
                     acsURL: URL(string: "https://acs.example.com")!,
-                    acsRenderingType: nil,
                     challengePayload: "payload-data",
                     mpiTransactionID: nil
                 )
@@ -91,7 +88,7 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
 
     func testResolve_threeDSecureChallenge_missingRequiredField_throwsDecodingFailure() {
         let json = BTJSON(value: [
-            "__typename": "PaymentActionThreeDSecureChallenge",
+            "__typename": "PaymentActionThreeDSecureChallengeAction",
             "acsUrl": "https://acs.example.com"
         ] as [String: Any])
 

@@ -95,20 +95,13 @@ final class NextActionHandler {
     /// - Returns: the last-fetched `BTPaymentAction` at a non-`.processing` status (or at
     ///   `.processing` if the bounded re-check attempts were exhausted), or `.threeDSecureCanceled`
     ///   if the customer abandoned or timed out of a challenge.
-    /// - Throws: the underlying fetch/resolve error, or `BTPaymentActionError.versionAnomaly` if a
-    ///   fetched `version` is lower than one already observed in this loop.
+    /// - Throws: the underlying fetch/resolve error.
     func drive() async throws -> DriveResult {
         var paymentAction = try await fetchPaymentAction()
-        var lastVersion: Int?
         var processingAttempts = 0
         var resolvedSteps = Set<ResolvedStep>()
 
         while true {
-            if let lastVersion, let version = paymentAction.version, version < lastVersion {
-                throw BTPaymentActionError.versionAnomaly
-            }
-            lastVersion = paymentAction.version ?? lastVersion
-
             switch paymentAction.status {
             case .processing:
                 processingAttempts += 1

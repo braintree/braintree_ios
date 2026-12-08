@@ -172,7 +172,7 @@ final class FakePaymentActionsServer: @unchecked Sendable {
     /// Callers hold the lock.
     private func responseBody(for operation: Operation) -> [String: Any] {
         version += 1
-        var paymentAction: [String: Any] = ["id": paymentActionID, "version": version]
+        var paymentAction: [String: Any] = ["id": paymentActionID, "version": "version-\(version)"]
 
         switch stage {
         case .readyForConfirmation:
@@ -185,13 +185,13 @@ final class FakePaymentActionsServer: @unchecked Sendable {
         case .awaitingDeviceData:
             paymentAction["status"] = "REQUIRES_CUSTOMER_ACTION"
             paymentAction["nextAction"] = [
-                "__typename": "PaymentActionThreeDSecureAuthentication",
+                "__typename": "PaymentActionThreeDSecureInitiationAction",
                 "bin": "400000"
             ]
         case .awaitingChallenge:
             paymentAction["status"] = "REQUIRES_CUSTOMER_ACTION"
             paymentAction["nextAction"] = [
-                "__typename": "PaymentActionThreeDSecureChallenge",
+                "__typename": "PaymentActionThreeDSecureChallengeAction",
                 "acsUrl": "https://acs.example.com/challenge",
                 "challengePayload": "fake-challenge-payload",
                 "mpiTransactionId": "fake-mpi-transaction-id"

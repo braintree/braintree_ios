@@ -73,8 +73,9 @@ final class HybridPaymentActionsFlowService: LivePaymentActionsFlowService {
         try await attempt("Driving the next action") { try await super.handleNextAction() }
     }
 
-    override func confirm(paymentActionID: String) async throws {
+    override func confirm(paymentActionID: String) async throws -> PaymentOutcome? {
         try stub.confirm()
+        return nil
     }
 
     // MARK: - Private Methods

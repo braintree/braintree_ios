@@ -18,8 +18,8 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
     /// 4. `handleNextAction` was called while a previous invocation on this client was still in flight
     case handleNextActionAlreadyInProgress
 
-    /// 5. A Payment Action's `version` decreased between two fetches within a single `handleNextAction`
-    /// drive loop, which should never happen and indicates a stale or out-of-order response.
+    /// 5. Reserved. A Payment Action's `version` is an opaque string, so the SDK can't tell whether it went
+    /// backwards, and no longer throws this. Kept so error codes stay stable until `clientVersion` is adopted.
     case versionAnomaly
 
     /// 7. The Payment Actions configuration is missing the Cardinal authentication JWT needed to
@@ -46,7 +46,7 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
     /// the same provider instance was still in flight.
     case cardinalInteractionAlreadyInProgress
 
-    /// 14. A `PaymentActionThreeDSecureChallenge` `nextAction` arrived with no `mpiTransactionId` —
+    /// 14. A `PaymentActionThreeDSecureChallengeAction` `nextAction` arrived with no `mpiTransactionId` —
     /// required to drive the Cardinal challenge, and not expected to be absent when a challenge is
     /// actually required.
     case missingMpiTransactionID

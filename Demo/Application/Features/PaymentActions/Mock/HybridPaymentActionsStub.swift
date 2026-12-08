@@ -252,7 +252,7 @@ final class HybridPaymentActionsStub: @unchecked Sendable {
     /// Callers hold the lock.
     private func responseBody(for operation: Operation) -> [String: Any] {
         version += 1
-        var paymentAction: [String: Any] = ["id": paymentActionID, "version": version]
+        var paymentAction: [String: Any] = ["id": paymentActionID, "version": "version-\(version)"]
 
         switch stage {
         case .requiresPaymentMethod:
@@ -262,13 +262,13 @@ final class HybridPaymentActionsStub: @unchecked Sendable {
         case .awaitingDeviceData:
             paymentAction["status"] = "REQUIRES_CUSTOMER_ACTION"
             paymentAction["nextAction"] = [
-                "__typename": "PaymentActionThreeDSecureAuthentication",
+                "__typename": "PaymentActionThreeDSecureInitiationAction",
                 "bin": bin
             ]
         case .awaitingChallenge:
             paymentAction["status"] = "REQUIRES_CUSTOMER_ACTION"
             paymentAction["nextAction"] = [
-                "__typename": "PaymentActionThreeDSecureChallenge",
+                "__typename": "PaymentActionThreeDSecureChallengeAction",
                 "acsUrl": challenge?.acsURL ?? "",
                 "challengePayload": challenge?.payload ?? "",
                 "mpiTransactionId": challenge?.transactionID ?? ""

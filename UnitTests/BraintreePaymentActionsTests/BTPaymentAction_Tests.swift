@@ -36,12 +36,12 @@ class BTPaymentAction_Tests: XCTestCase {
         let json = BTJSON(value: [
             "id": "payment-action-id",
             "status": "SUCCEEDED",
-            "version": 3
+            "version": "01a242c0-8c0f-8001-8c00-00befa576c6f"
         ] as [String: Any])
 
         let paymentAction = try BTPaymentAction(json: json)
 
-        XCTAssertEqual(paymentAction.version, 3)
+        XCTAssertEqual(paymentAction.version, "01a242c0-8c0f-8001-8c00-00befa576c6f")
     }
 
     func testInitJSON_withoutVersion_versionIsNil() throws {
@@ -67,7 +67,7 @@ class BTPaymentAction_Tests: XCTestCase {
             "id": "payment-action-id",
             "status": "REQUIRES_CUSTOMER_ACTION",
             "nextAction": [
-                "__typename": "PaymentActionThreeDSecureAuthentication",
+                "__typename": "PaymentActionThreeDSecureInitiationAction",
                 "bin": "401288"
             ] as [String: Any]
         ] as [String: Any])
