@@ -49,7 +49,7 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
     /// 14. A `PaymentActionThreeDSecureChallengeAction` `nextAction` arrived with no `mpiTransactionId` —
     /// required to drive the Cardinal challenge, and not expected to be absent when a challenge is
     /// actually required.
-    case missingMpiTransactionID
+    case missingMPITransactionID
 
     /// 15. CardinalMobile reported a successful/no-action/failure action code with no `serverJWT` —
     /// required to signal the result via `signalCustomerActionComplete`, and not expected to be
@@ -92,7 +92,7 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
             return 12
         case .cardinalInteractionAlreadyInProgress:
             return 13
-        case .missingMpiTransactionID:
+        case .missingMPITransactionID:
             return 14
         case .missingServerJWT:
             return 15
@@ -129,7 +129,7 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
             return "CardinalMobile failed to validate the Cardinal authentication JWT during session setup."
         case .cardinalInteractionAlreadyInProgress:
             return "A 3D Secure step was requested while a previous one was still in flight."
-        case .missingMpiTransactionID:
+        case .missingMPITransactionID:
             return "The 3D Secure challenge is missing its required mpiTransactionId."
         case .missingServerJWT:
             return "CardinalMobile reported a validated 3D Secure challenge with no serverJWT."

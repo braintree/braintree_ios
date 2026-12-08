@@ -134,13 +134,22 @@ final class HybridPaymentActionsStub: @unchecked Sendable {
     }
 
     /// Plays the merchant server confirming the Payment Action.
-    func confirm() throws {
-        let didConfirm: Bool = withLock {
-            guard stage == .readyForConfirmation else { return false }
+    /// - Returns: the Payment Action's state after the confirm: `.customerActionRequired` while 3DS is
+    ///   still pending, otherwise the authorized outcome.
+    func confirm() throws -> PaymentOutcome {
+        let confirmed: PaymentOutcome? = withLock {
+            guard stage == .readyForConfirmation else { return nil }
             stage = hasAuthenticated ? .authorized : .awaitingDeviceData
-            return true
+            let status: PaymentOutcome.Status
+            if stage == .authorized {
+                status = options.capture == .manual ? .capturePending : .success
+            } else {
+                status = .customerActionRequired
+            }
+            return PaymentOutcome(status: status, paymentActionID: paymentActionID)
         }
-        guard didConfirm else { throw PaymentActionsDemoError.unexpectedState }
+        guard let confirmed else { throw PaymentActionsDemoError.unexpectedState }
+        return confirmed
     }
 
     // MARK: - Request Handling

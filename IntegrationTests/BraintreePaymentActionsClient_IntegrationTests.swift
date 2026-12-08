@@ -6,6 +6,11 @@ import XCTest
 class BTPaymentActionsClient_IntegrationTests: XCTestCase {
     
     // MARK: - Properties
+
+    // TODO: Switch back to the standard sample merchant (braintree-sample-merchant.herokuapp.com) once it is
+    // updated to the current `createPaymentAction` input. For now it rejects the request, so these tests use the
+    // demo merchant, which is the host the Demo app uses for sandbox.
+    private static let merchantServerURL = "https://braintree-demo-merchant-63b7a2204f6e.herokuapp.com"
     
     var paymentActionsClient: BTPaymentActionsClient!
     var cardRequest: BTCreditCard!
@@ -115,7 +120,7 @@ class BTPaymentActionsClient_IntegrationTests: XCTestCase {
 
     /// Plays the merchant server confirming a Payment Action, through the sample merchant's `/complete_transaction` route.
     private func confirmOnMerchantServer(paymentActionID: String) async throws {
-        guard var urlComponents = URLComponents(string: "https://braintree-demo-merchant-63b7a2204f6e.herokuapp.com/complete_transaction") else {
+        guard var urlComponents = URLComponents(string: Self.merchantServerURL + "/complete_transaction") else {
             return
         }
         urlComponents.queryItems = [URLQueryItem(name: "payment_action_id", value: paymentActionID)]
@@ -139,7 +144,7 @@ class BTPaymentActionsClient_IntegrationTests: XCTestCase {
         confirmationMethod: String,
         captureMethod: String
     ) async throws -> PaymentActionClientTokenResponse {
-        guard var urlComponents = URLComponents(string: "https://braintree-demo-merchant-63b7a2204f6e.herokuapp.com/create_payment_action") else {
+        guard var urlComponents = URLComponents(string: Self.merchantServerURL + "/create_payment_action") else {
             throw NSError(
                 domain: "BTPaymentActionsClient_IntegrationTests",
                 code: 0,

@@ -936,7 +936,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
         )
     }
 
-    func testHandleNextAction_threeDSecureChallengeMissingMpiTransactionID_throwsWithoutCallingCardinal() async throws {
+    func testHandleNextAction_threeDSecureChallengeMissingMPITransactionID_throwsWithoutCallingCardinal() async throws {
         let mockCardinalSession = MockCardinalSession()
         mockCardinalSession.actionCodeToDeliver = .success
         sut.cardinalSession = mockCardinalSession
@@ -957,9 +957,9 @@ class BTPaymentActionsClient_Tests: XCTestCase {
 
         do {
             _ = try await sut.handleNextAction()
-            XCTFail("Expected missingMpiTransactionID to be thrown")
+            XCTFail("Expected missingMPITransactionID to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .missingMpiTransactionID)
+            XCTAssertEqual(error as? BTPaymentActionError, .missingMPITransactionID)
         }
 
         XCTAssertEqual(mockCardinalSession.continueWithCallCount, 0)

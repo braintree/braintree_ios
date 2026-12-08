@@ -297,7 +297,7 @@ import BraintreeCore
 
         case .threeDSecureChallenge(let challenge):
             guard let mpiTransactionID = challenge.mpiTransactionID else {
-                throw BTPaymentActionError.missingMpiTransactionID
+                throw BTPaymentActionError.missingMPITransactionID
             }
 
             let outcome: BTPaymentActionThreeDSecureProvider.ChallengeOutcome

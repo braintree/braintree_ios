@@ -71,9 +71,9 @@ protocol PaymentActionsFlowService: AnyObject {
     func submit(card: BTCreditCard) async throws -> PaymentOutcome
 
     /// Plays the merchant server confirming the Payment Action.
-    /// - Returns: the Payment Action's state as the merchant server reports it, or `nil` if the backend
-    ///   doesn't report one and the SDK has to continue with `handleNextAction()`.
-    func confirm(paymentActionID: String) async throws -> PaymentOutcome?
+    /// - Returns: the Payment Action's state after the confirm. `.customerActionRequired` means 3D Secure
+    ///   is still pending and the SDK has to continue with `handleNextAction()`.
+    func confirm(paymentActionID: String) async throws -> PaymentOutcome
 
     func handleNextAction() async throws -> PaymentOutcome
 }

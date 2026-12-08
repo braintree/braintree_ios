@@ -47,7 +47,7 @@ class LivePaymentActionsFlowService: PaymentActionsFlowService {
         return PaymentOutcome(try await client.submitForPaymentAction(card))
     }
 
-    func confirm(paymentActionID: String) async throws -> PaymentOutcome? {
+    func confirm(paymentActionID: String) async throws -> PaymentOutcome {
         let confirmed: BraintreeDemoMerchantAPIClient.PaymentActionDetail = try await withCheckedThrowingContinuation { continuation in
             BraintreeDemoMerchantAPIClient.shared.confirmPaymentAction(paymentActionID: paymentActionID) { detail, error in
                 if let detail {
