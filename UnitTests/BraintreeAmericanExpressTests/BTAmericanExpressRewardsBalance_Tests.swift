@@ -1,10 +1,12 @@
-import XCTest
+import Testing
 import BraintreeCore
 @testable import BraintreeAmericanExpress
 
-class BTAmericanExpressRewardsBalance_Tests: XCTestCase {
-    
-    func testInitWithJson_parsesSuccessJsonCorrectly() {
+@Suite("BTAmericanExpressRewardsBalance")
+struct BTAmericanExpressRewardsBalance_Tests {
+
+    @Test("init(json:) parses a success response")
+    func initWithJSON_parsesSuccessJSON() throws {
         let jsonString =
             """
             {
@@ -16,20 +18,22 @@ class BTAmericanExpressRewardsBalance_Tests: XCTestCase {
                 "rewardsAmount": "45256433"
             }
             """
-        
-        let json = BTJSON(data: jsonString.data(using: String.Encoding.utf8)!)
-        let rewardsBalance = BTAmericanExpressRewardsBalance(json: json)
-        XCTAssertEqual(rewardsBalance.conversionRate, "0.0070")
-        XCTAssertEqual(rewardsBalance.currencyAmount, "316795.03")
-        XCTAssertEqual(rewardsBalance.currencyIsoCode, "USD")
-        XCTAssertEqual(rewardsBalance.requestID, "715f4712-8690-49ed-8cc5-d7fb1c2d")
-        XCTAssertEqual(rewardsBalance.rewardsAmount, "45256433")
-        XCTAssertEqual(rewardsBalance.rewardsUnit, "Points")
-        XCTAssertNil(rewardsBalance.errorCode)
-        XCTAssertNil(rewardsBalance.errorMessage)
+
+        let data = try #require(jsonString.data(using: .utf8))
+        let rewardsBalance = BTAmericanExpressRewardsBalance(json: BTJSON(data: data))
+
+        #expect(rewardsBalance.conversionRate == "0.0070")
+        #expect(rewardsBalance.currencyAmount == "316795.03")
+        #expect(rewardsBalance.currencyIsoCode == "USD")
+        #expect(rewardsBalance.requestID == "715f4712-8690-49ed-8cc5-d7fb1c2d")
+        #expect(rewardsBalance.rewardsAmount == "45256433")
+        #expect(rewardsBalance.rewardsUnit == "Points")
+        #expect(rewardsBalance.errorCode == nil)
+        #expect(rewardsBalance.errorMessage == nil)
     }
-    
-    func testInitWithJson_parsesErrorJsonCorrectly() {
+
+    @Test("init(json:) parses an error response")
+    func initWithJSON_parsesErrorJSON() throws {
         let jsonString =
             """
             {
@@ -39,16 +43,17 @@ class BTAmericanExpressRewardsBalance_Tests: XCTestCase {
               }
             }
             """
-        
-        let json = BTJSON(data: jsonString.data(using: String.Encoding.utf8)!)
-        let rewardsBalance = BTAmericanExpressRewardsBalance(json: json)
-        XCTAssertEqual(rewardsBalance.errorCode, "abv6178")
-        XCTAssertEqual(rewardsBalance.errorMessage, "Rewards balance error message")
-        XCTAssertNil(rewardsBalance.conversionRate)
-        XCTAssertNil(rewardsBalance.currencyAmount)
-        XCTAssertNil(rewardsBalance.currencyIsoCode)
-        XCTAssertNil(rewardsBalance.requestID)
-        XCTAssertNil(rewardsBalance.rewardsAmount)
-        XCTAssertNil(rewardsBalance.rewardsUnit)
+
+        let data = try #require(jsonString.data(using: .utf8))
+        let rewardsBalance = BTAmericanExpressRewardsBalance(json: BTJSON(data: data))
+
+        #expect(rewardsBalance.errorCode == "abv6178")
+        #expect(rewardsBalance.errorMessage == "Rewards balance error message")
+        #expect(rewardsBalance.conversionRate == nil)
+        #expect(rewardsBalance.currencyAmount == nil)
+        #expect(rewardsBalance.currencyIsoCode == nil)
+        #expect(rewardsBalance.requestID == nil)
+        #expect(rewardsBalance.rewardsAmount == nil)
+        #expect(rewardsBalance.rewardsUnit == nil)
     }
 }
