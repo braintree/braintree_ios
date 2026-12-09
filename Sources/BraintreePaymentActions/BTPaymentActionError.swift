@@ -20,6 +20,9 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
 
     /// 5. Reserved. A Payment Action's `version` is an opaque string, so the SDK can't tell whether it went
     /// backwards, and no longer throws this. Kept so error codes stay stable until `clientVersion` is adopted.
+    ///
+    /// TODO: Once the backend confirms the type and ordering guarantee of `clientVersion`, either throw this
+    /// again from a `clientVersion` check or remove the case.
     case versionAnomaly
 
     /// 7. The Payment Actions configuration is missing the Cardinal authentication JWT needed to

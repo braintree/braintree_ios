@@ -140,11 +140,15 @@ class BraintreeDemoMerchantAPIClient: NSObject {
     /// `/complete_transaction` route.
     func confirmPaymentAction(paymentActionID: String, completion: @escaping (PaymentActionDetail?, Error?) -> Void) {
         guard var urlComponents = URLComponents(string: BraintreeDemoSettings.currentEnvironmentURLString + "/complete_transaction") else {
+            completion(nil, URLError(.badURL))
             return
         }
         urlComponents.queryItems = [URLQueryItem(name: "payment_action_id", value: paymentActionID)]
 
-        guard let url = urlComponents.url else { return }
+        guard let url = urlComponents.url else {
+            completion(nil, URLError(.badURL))
+            return
+        }
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -170,10 +174,19 @@ class BraintreeDemoMerchantAPIClient: NSObject {
                 return
             }
 
+            guard let data else {
+                DispatchQueue.main.async { completion(nil, URLError(.badServerResponse)) }
+                return
+            }
+
             let jsonDecoder = JSONDecoder()
             jsonDecoder.keyDecodingStrategy = .convertFromSnakeCase
-            let confirmed = data.flatMap { try? jsonDecoder.decode(ConfirmedPaymentAction.self, from: $0) }
-            DispatchQueue.main.async { completion(confirmed?.paymentAction, nil) }
+            do {
+                let confirmed = try jsonDecoder.decode(ConfirmedPaymentAction.self, from: data)
+                DispatchQueue.main.async { completion(confirmed.paymentAction, nil) }
+            } catch {
+                DispatchQueue.main.async { completion(nil, error) }
+            }
         }
         task.resume()
     }
