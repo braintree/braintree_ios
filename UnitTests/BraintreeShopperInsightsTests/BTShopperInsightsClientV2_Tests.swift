@@ -188,6 +188,7 @@ class BTShopperInsightsClientV2_Tests: XCTestCase {
     
     // MARK: - App Installed Methods
 
+    @available(*, deprecated)
     func testIsPayPalAppInstalled_whenPayPalAppNotInstalled_returnsFalse() {
         let fakeApplication = FakeApplication()
         fakeApplication.cannedCanOpenURL = false
@@ -195,6 +196,7 @@ class BTShopperInsightsClientV2_Tests: XCTestCase {
         XCTAssertFalse(sut.isPayPalAppInstalled())
     }
 
+    @available(*, deprecated)
     func testIsPayPalAppInstalled_whenPayPalAppIsInstalled_returnsTrue() {
         let fakeApplication = FakeApplication()
         fakeApplication.cannedCanOpenURL = true

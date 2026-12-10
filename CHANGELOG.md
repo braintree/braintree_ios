@@ -4,6 +4,11 @@
 * BraintreePayPal
     * PayPal App Switch no longer uses `canOpenURL` to check whether the PayPal app is installed before requesting App Switch
     * App Switch is now attempted with `UIApplication.open` using the `universalLinksOnly` option; if the universal link does not open the PayPal app, the flow falls back to `ASWebAuthenticationSession` (instead of the default browser)
+* BraintreeCore
+    * The SDK no longer checks whether the PayPal app is installed; `paypal_installed` is no longer sent to PayPal's analytics service (FPTI)
+    * `paypal` is no longer required in `LSApplicationQueriesSchemes`, unless you call the deprecated `isPayPalAppInstalled()`
+* BraintreeShopperInsights (BETA)
+    * Deprecate `isPayPalAppInstalled()` in `BTShopperInsightsClient` and `BTShopperInsightsClientV2`; it will be removed in a future major version and still requires `paypal` in `LSApplicationQueriesSchemes`
 
 ## 7.14.0 (2026-11-10)
 * Remove CocoaPods support -- `Braintree.podspec` has been deleted and CocoaPods integration artifacts removed from the SDK, please migrate to a supported package manager

@@ -221,8 +221,6 @@ struct FPTIBatchData: Codable {
 
         let merchantID: String?
 
-        let payPalInstalled: Bool = application.isPayPalAppInstalled()
-
         let platform = "iOS"
         
         let productName: String = "BT_DCC"
@@ -248,7 +246,6 @@ struct FPTIBatchData: Codable {
             case eventSource = "event_source"
             case environment = "merchant_sdk_env"
             case packageManager = "ios_package_manager"
-            case payPalInstalled = "paypal_installed"
             case productName = "product_name"
             case integrationType = "api_integration_type"
             case isSimulator = "is_simulator"
