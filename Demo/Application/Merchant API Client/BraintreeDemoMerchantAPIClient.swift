@@ -18,6 +18,11 @@ class BraintreeDemoMerchantAPIClient: NSObject {
         let paymentAction: PaymentActionDetail
     }
 
+    private struct ConfirmedPaymentAction: Codable {
+
+        let paymentAction: PaymentActionDetail
+    }
+
     struct PaymentActionDetail: Codable {
 
         let id: String
@@ -127,6 +132,61 @@ class BraintreeDemoMerchantAPIClient: NSObject {
             jsonDecoder.keyDecodingStrategy = .convertFromSnakeCase
             let response = try? jsonDecoder.decode(PaymentActionResponse.self, from: data)
             DispatchQueue.main.async { completion(response, nil) }
+        }
+        task.resume()
+    }
+
+    /// Plays the merchant server confirming a Payment Action, through the sample merchant's
+    /// `/complete_transaction` route.
+    func confirmPaymentAction(paymentActionID: String, completion: @escaping (PaymentActionDetail?, Error?) -> Void) {
+        guard var urlComponents = URLComponents(string: BraintreeDemoSettings.currentEnvironmentURLString + "/complete_transaction") else {
+            completion(nil, URLError(.badURL))
+            return
+        }
+        urlComponents.queryItems = [URLQueryItem(name: "payment_action_id", value: paymentActionID)]
+
+        guard let url = urlComponents.url else {
+            completion(nil, URLError(.badURL))
+            return
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+
+        let task = URLSession.shared.dataTask(with: request) { data, response, error in
+            if let error {
+                DispatchQueue.main.async { completion(nil, error) }
+                return
+            }
+
+            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard (200..<300).contains(statusCode) else {
+                let message = data
+                    .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                    .flatMap { $0["message"] as? String }
+                    ?? "Confirm failed with status \(statusCode)."
+                let failure = NSError(
+                    domain: "BraintreeDemoMerchantAPIClient",
+                    code: statusCode,
+                    userInfo: [NSLocalizedDescriptionKey: message]
+                )
+                DispatchQueue.main.async { completion(nil, failure) }
+                return
+            }
+
+            guard let data else {
+                DispatchQueue.main.async { completion(nil, URLError(.badServerResponse)) }
+                return
+            }
+
+            let jsonDecoder = JSONDecoder()
+            jsonDecoder.keyDecodingStrategy = .convertFromSnakeCase
+            do {
+                let confirmed = try jsonDecoder.decode(ConfirmedPaymentAction.self, from: data)
+                DispatchQueue.main.async { completion(confirmed.paymentAction, nil) }
+            } catch {
+                DispatchQueue.main.async { completion(nil, error) }
+            }
         }
         task.resume()
     }

@@ -47,7 +47,6 @@ enum PaymentActionsDemoError: LocalizedError {
 
     case clientTokenUnavailable
     case noActivePaymentAction
-    case confirmRouteUnavailable
     case unexpectedState
 
     var errorDescription: String? {
@@ -56,8 +55,6 @@ enum PaymentActionsDemoError: LocalizedError {
             return "The sample merchant didn't return a client token."
         case .noActivePaymentAction:
             return "Create a Payment Action first."
-        case .confirmRouteUnavailable:
-            return "The sample merchant's confirm route isn't available yet."
         case .unexpectedState:
             return "The Payment Action isn't in a state that allows this step. Get a new Payment Action."
         }
@@ -74,7 +71,9 @@ protocol PaymentActionsFlowService: AnyObject {
     func submit(card: BTCreditCard) async throws -> PaymentOutcome
 
     /// Plays the merchant server confirming the Payment Action.
-    func confirm(paymentActionID: String) async throws
+    /// - Returns: the Payment Action's state after the confirm. `.customerActionRequired` means 3D Secure
+    ///   is still pending and the SDK has to continue with `handleNextAction()`.
+    func confirm(paymentActionID: String) async throws -> PaymentOutcome
 
     func handleNextAction() async throws -> PaymentOutcome
 }

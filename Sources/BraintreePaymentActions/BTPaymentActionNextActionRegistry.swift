@@ -58,7 +58,7 @@ final class BTPaymentActionNextActionRegistry {
     // MARK: - Private Methods
 
     private func registerThreeDSecureNextActions() {
-        register(typeName: "PaymentActionThreeDSecureAuthentication") { json in
+        register(typeName: "PaymentActionThreeDSecureInitiationAction") { json in
             guard let bin = json["bin"].asString(), !bin.isEmpty else {
                 throw BTPaymentActionError.decodingFailure
             }
@@ -66,7 +66,7 @@ final class BTPaymentActionNextActionRegistry {
             return .threeDSecureAuthentication(BTPaymentActionThreeDSecureAuthenticationNextAction(bin: bin))
         }
 
-        register(typeName: "PaymentActionThreeDSecureChallenge") { json in
+        register(typeName: "PaymentActionThreeDSecureChallengeAction") { json in
             guard let acsURL = json["acsUrl"].asURL(),
                 let challengePayload = json["challengePayload"].asString(),
                 !challengePayload.isEmpty else {
@@ -76,7 +76,6 @@ final class BTPaymentActionNextActionRegistry {
             return .threeDSecureChallenge(
                 BTPaymentActionThreeDSecureChallengeNextAction(
                     acsURL: acsURL,
-                    acsRenderingType: json["acsRenderingType"].asString(),
                     challengePayload: challengePayload,
                     mpiTransactionID: json["mpiTransactionId"].asString()
                 )

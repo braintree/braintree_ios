@@ -78,7 +78,7 @@ class NextActionHandler_Tests: XCTestCase {
         XCTAssertEqual(fetchCount, 3)
     }
 
-    // MARK: - drive() - Version tracking
+    // MARK: - drive() - Version handling
 
     func testDrive_versionIncreasesAcrossFetches_doesNotThrow() async throws {
         var fetchCount = 0
@@ -87,40 +87,38 @@ class NextActionHandler_Tests: XCTestCase {
             return BTPaymentAction(
                 id: "pa-id",
                 status: fetchCount < 3 ? .processing : .succeeded,
-                version: fetchCount
+                version: "v\(fetchCount)"
             )
         }
 
         let result = try await handler.drive()
 
         XCTAssertEqual(paymentAction(from: result)?.status, .succeeded)
-        XCTAssertEqual(paymentAction(from: result)?.version, 3)
+        XCTAssertEqual(paymentAction(from: result)?.version, "v3")
     }
 
-    func testDrive_versionDecreasesAcrossFetches_throwsVersionAnomaly() async {
+    func testDrive_versionChangesInAnyOrder_doesNotThrow() async throws {
+        // `version` is an opaque string, so the loop never treats a change as an anomaly.
         var fetchCount = 0
         let handler = NextActionHandler(processingRetryDelayNanoseconds: 0) {
             fetchCount += 1
             return BTPaymentAction(
                 id: "pa-id",
-                status: .processing,
-                version: fetchCount == 1 ? 5 : 4
+                status: fetchCount < 3 ? .processing : .succeeded,
+                version: fetchCount == 1 ? "b-version" : "a-version"
             )
         }
 
-        do {
-            _ = try await handler.drive()
-            XCTFail("Expected versionAnomaly to be thrown")
-        } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .versionAnomaly)
-        }
+        let result = try await handler.drive()
+
+        XCTAssertEqual(paymentAction(from: result)?.status, .succeeded)
     }
 
     func testDrive_versionUnchangedAcrossProcessingFetches_doesNotThrow() async throws {
         var fetchCount = 0
         let handler = NextActionHandler(processingRetryDelayNanoseconds: 0) {
             fetchCount += 1
-            return BTPaymentAction(id: "pa-id", status: .processing, version: 2)
+            return BTPaymentAction(id: "pa-id", status: .processing, version: "version-2")
         }
 
         let result = try await handler.drive()
@@ -239,7 +237,6 @@ class NextActionHandler_Tests: XCTestCase {
         let challenge = BTNextAction.threeDSecureChallenge(
             BTPaymentActionThreeDSecureChallengeNextAction(
                 acsURL: URL(string: "https://acs.example.com")!,
-                acsRenderingType: nil,
                 challengePayload: "payload",
                 mpiTransactionID: "mpi-1"
             )
@@ -271,7 +268,6 @@ class NextActionHandler_Tests: XCTestCase {
         let challenge = BTNextAction.threeDSecureChallenge(
             BTPaymentActionThreeDSecureChallengeNextAction(
                 acsURL: URL(string: "https://acs.example.com")!,
-                acsRenderingType: nil,
                 challengePayload: "payload",
                 mpiTransactionID: "mpi-1"
             )
@@ -302,7 +298,6 @@ class NextActionHandler_Tests: XCTestCase {
         let nextAction = BTNextAction.threeDSecureChallenge(
             BTPaymentActionThreeDSecureChallengeNextAction(
                 acsURL: URL(string: "https://acs.example.com")!,
-                acsRenderingType: nil,
                 challengePayload: "payload",
                 mpiTransactionID: "mpi-1"
             )

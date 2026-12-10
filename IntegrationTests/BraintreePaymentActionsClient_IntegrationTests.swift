@@ -6,6 +6,11 @@ import XCTest
 class BTPaymentActionsClient_IntegrationTests: XCTestCase {
     
     // MARK: - Properties
+
+    // TODO: Switch back to the standard sample merchant (braintree-sample-merchant.herokuapp.com) once it is
+    // updated to the current `createPaymentAction` input. For now it rejects the request, so these tests use the
+    // demo merchant, which is the host the Demo app uses for sandbox.
+    private static let merchantServerURL = "https://braintree-demo-merchant-63b7a2204f6e.herokuapp.com"
     
     var paymentActionsClient: BTPaymentActionsClient!
     var cardRequest: BTCreditCard!
@@ -27,7 +32,6 @@ class BTPaymentActionsClient_IntegrationTests: XCTestCase {
     // MARK: - submitForPaymentAction
     
     func testSubmitForPaymentAction_autoConfirmAutoCapture_returnsProcessingResult() async throws {
-        throw XCTSkip("Blocked: nextAction union types not yet deployed to sandbox GraphQL schema (ADR 0022)")
         let client = try await makePaymentActionsClient(confirmationMethod: "AUTOMATIC", captureMethod: "AUTOMATIC")
         let result = try await client.submitForPaymentAction(cardRequest)
 
@@ -35,7 +39,6 @@ class BTPaymentActionsClient_IntegrationTests: XCTestCase {
     }
 
     func testSubmitForPaymentAction_manualConfirmAutoCapture_returnServerActionRequiredConfirm() async throws {
-        throw XCTSkip("Blocked: nextAction union types not yet deployed to sandbox GraphQL schema (ADR 0022)")
         let client = try await makePaymentActionsClient(confirmationMethod: "MANUAL", captureMethod: "AUTOMATIC")
         let result = try await client.submitForPaymentAction(cardRequest)
 
@@ -45,7 +48,6 @@ class BTPaymentActionsClient_IntegrationTests: XCTestCase {
     }
 
     func testSubmitForPaymentAction_autoConfirmManualCapture_returnsProcessingResult() async throws {
-        throw XCTSkip("Blocked: nextAction union types not yet deployed to sandbox GraphQL schema (ADR 0022)")
         let client = try await makePaymentActionsClient(confirmationMethod: "AUTOMATIC", captureMethod: "MANUAL")
         let result = try await client.submitForPaymentAction(cardRequest)
 
@@ -55,7 +57,6 @@ class BTPaymentActionsClient_IntegrationTests: XCTestCase {
     }
 
     func testSubmitForPaymentAction_flow4_manualConfirmManualCapture_returnsServerActionRequiredConfirm() async throws {
-        throw XCTSkip("Blocked: nextAction union types not yet deployed to sandbox GraphQL schema (ADR 0022)")
         let client = try await makePaymentActionsClient(confirmationMethod: "MANUAL", captureMethod: "MANUAL")
         let result = try await client.submitForPaymentAction(cardRequest)
 
@@ -64,25 +65,36 @@ class BTPaymentActionsClient_IntegrationTests: XCTestCase {
         XCTAssertEqual(serverActionResult.serverAction, .confirm)
     }
 
+    // MARK: - handleNextAction
+
+    func testHandleNextAction_manualConfirmAutoCapture_afterServerConfirm_completes() async throws {
+        // TODO: Remove once sandbox supports the `paymentAction` self-fetch (no id): it currently returns an internal error.
+        throw XCTSkip("Blocked: sandbox `paymentAction` query without an id returns an internal error")
+        let (client, paymentActionID) = try await makePaymentAction(confirmationMethod: "MANUAL", captureMethod: "AUTOMATIC")
+
+        let submitResult = try await client.submitForPaymentAction(cardRequest)
+        XCTAssertEqual((submitResult as? BTServerActionRequiredResult)?.serverAction, .confirm)
+
+        try await confirmOnMerchantServer(paymentActionID: paymentActionID)
+        let result = try await client.handleNextAction()
+
+        XCTAssertEqual(result.type, .completed)
+        XCTAssertEqual(result.id, paymentActionID)
+    }
+
     // MARK: - Failure Path
 
-    func testSubmitForPaymentAction_usingTokenizationKey_failsWithAuthrorizationError() async throws {
-        throw XCTSkip("Blocked: nextAction union types not yet deployed to sandbox GraphQL schema (ADR 0022)")
+    func testSubmitForPaymentAction_usingTokenizationKey_throwsClientTokenRequired() async throws {
         let client = BTPaymentActionsClient(authorization: BTIntegrationTestsConstants.sandboxTokenizationKey)
-        
+
         do {
             _ = try await client.submitForPaymentAction(cardRequest)
             XCTFail("Expected an error to be thrown")
         } catch {
-            let nsError = error as NSError
-            XCTAssertEqual(nsError.domain, BTCoreConstants.httpErrorDomain)
-            XCTAssertEqual(nsError.code, 2)
-            
-            let httpResponse = try XCTUnwrap(nsError.userInfo[BTCoreConstants.urlResponseKey] as? HTTPURLResponse)
-            XCTAssertEqual(httpResponse.statusCode, 422)
+            XCTAssertEqual(error as? BTPaymentActionError, .clientTokenRequired)
         }
     }
-    
+
     // MARK: Helpers
     
     /// Fetches a client token configured for the given confirm/capture combination and builds a fresh `BTPaymentActionsClient` from it.
@@ -91,21 +103,48 @@ class BTPaymentActionsClient_IntegrationTests: XCTestCase {
         confirmationMethod: String,
         captureMethod: String
     ) async throws -> BTPaymentActionsClient {
-        let clientToken = try await fetchPaymentActionClientToken(
+        try await makePaymentAction(confirmationMethod: confirmationMethod, captureMethod: captureMethod).client
+    }
+
+    /// Like `makePaymentActionsClient`, but also returns the new Payment Action's ID, which the merchant server needs to confirm it.
+    private func makePaymentAction(
+        confirmationMethod: String,
+        captureMethod: String
+    ) async throws -> (client: BTPaymentActionsClient, paymentActionID: String) {
+        let response = try await fetchPaymentActionClientToken(
             confirmationMethod: confirmationMethod,
             captureMethod: captureMethod
         )
-        return BTPaymentActionsClient(authorization: clientToken)
+        return (BTPaymentActionsClient(authorization: response.clientToken), response.paymentAction.id)
     }
-    
+
+    /// Plays the merchant server confirming a Payment Action, through the sample merchant's `/complete_transaction` route.
+    private func confirmOnMerchantServer(paymentActionID: String) async throws {
+        guard var urlComponents = URLComponents(string: Self.merchantServerURL + "/complete_transaction") else {
+            return
+        }
+        urlComponents.queryItems = [URLQueryItem(name: "payment_action_id", value: paymentActionID)]
+        guard let url = urlComponents.url else { return }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+        XCTAssertTrue(
+            (200..<300).contains(statusCode),
+            "Confirm failed with status \(statusCode): \(String(data: data, encoding: .utf8) ?? "")"
+        )
+    }
+
     /// Standalone port of `BraintreeDemoMerchantAPIClient.fetchPaymentActionClientToken`, kept local to this test target.
     private func fetchPaymentActionClientToken(
         amount: String = "10.00",
         merchantAccountID: String = "stch2nfdfwszytw5",
         confirmationMethod: String,
         captureMethod: String
-    ) async throws -> String {
-        guard var urlComponents = URLComponents(string: "https://braintree-sample-merchant.herokuapp.com/create_payment_action") else {
+    ) async throws -> PaymentActionClientTokenResponse {
+        guard var urlComponents = URLComponents(string: Self.merchantServerURL + "/create_payment_action") else {
             throw NSError(
                 domain: "BTPaymentActionsClient_IntegrationTests",
                 code: 0,
@@ -140,8 +179,7 @@ class BTPaymentActionsClient_IntegrationTests: XCTestCase {
         jsonDecoder.keyDecodingStrategy = .convertFromSnakeCase
         
         do {
-            let response = try jsonDecoder.decode(PaymentActionClientTokenResponse.self, from: data)
-            return response.clientToken
+            return try jsonDecoder.decode(PaymentActionClientTokenResponse.self, from: data)
         } catch {
             let rawBody = String(data: data, encoding: .utf8) ?? "<undecodable body>"
             throw NSError(

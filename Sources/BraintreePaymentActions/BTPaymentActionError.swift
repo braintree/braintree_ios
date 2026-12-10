@@ -18,8 +18,11 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
     /// 4. `handleNextAction` was called while a previous invocation on this client was still in flight
     case handleNextActionAlreadyInProgress
 
-    /// 5. A Payment Action's `version` decreased between two fetches within a single `handleNextAction`
-    /// drive loop, which should never happen and indicates a stale or out-of-order response.
+    /// 5. Reserved. A Payment Action's `version` is an opaque string, so the SDK can't tell whether it went
+    /// backwards, and no longer throws this. Kept so error codes stay stable until `clientVersion` is adopted.
+    ///
+    /// TODO: Once the backend confirms the type and ordering guarantee of `clientVersion`, either throw this
+    /// again from a `clientVersion` check or remove the case.
     case versionAnomaly
 
     /// 7. The Payment Actions configuration is missing the Cardinal authentication JWT needed to
@@ -46,10 +49,10 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
     /// the same provider instance was still in flight.
     case cardinalInteractionAlreadyInProgress
 
-    /// 14. A `PaymentActionThreeDSecureChallenge` `nextAction` arrived with no `mpiTransactionId` —
+    /// 14. A `PaymentActionThreeDSecureChallengeAction` `nextAction` arrived with no `mpiTransactionId` —
     /// required to drive the Cardinal challenge, and not expected to be absent when a challenge is
     /// actually required.
-    case missingMpiTransactionID
+    case missingMPITransactionID
 
     /// 15. CardinalMobile reported a successful/no-action/failure action code with no `serverJWT` —
     /// required to signal the result via `signalCustomerActionComplete`, and not expected to be
@@ -92,7 +95,7 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
             return 12
         case .cardinalInteractionAlreadyInProgress:
             return 13
-        case .missingMpiTransactionID:
+        case .missingMPITransactionID:
             return 14
         case .missingServerJWT:
             return 15
@@ -129,7 +132,7 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
             return "CardinalMobile failed to validate the Cardinal authentication JWT during session setup."
         case .cardinalInteractionAlreadyInProgress:
             return "A 3D Secure step was requested while a previous one was still in flight."
-        case .missingMpiTransactionID:
+        case .missingMPITransactionID:
             return "The 3D Secure challenge is missing its required mpiTransactionId."
         case .missingServerJWT:
             return "CardinalMobile reported a validated 3D Secure challenge with no serverJWT."

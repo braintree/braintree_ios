@@ -481,7 +481,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
                     "id": "payment-action-id",
                     "status": "REQUIRES_CUSTOMER_ACTION",
                     "nextAction": [
-                        "__typename": "PaymentActionThreeDSecureAuthentication",
+                        "__typename": "PaymentActionThreeDSecureInitiationAction",
                         "bin": "401288"
                     ] as [String: Any]
                 ] as [String: Any]
@@ -535,7 +535,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
                         "id": "payment-action-id",
                         "status": "REQUIRES_CUSTOMER_ACTION",
                         "nextAction": [
-                            "__typename": "PaymentActionThreeDSecureChallenge",
+                            "__typename": "PaymentActionThreeDSecureChallengeAction",
                             "acsUrl": "https://acs.example.com",
                             "challengePayload": "payload-data"
                         ] as [String: Any]
@@ -555,7 +555,6 @@ class BTPaymentActionsClient_Tests: XCTestCase {
             .threeDSecureChallenge(
                 BTPaymentActionThreeDSecureChallengeNextAction(
                     acsURL: URL(string: "https://acs.example.com")!,
-                    acsRenderingType: nil,
                     challengePayload: "payload-data",
                     mpiTransactionID: nil
                 )
@@ -660,7 +659,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
                         "id": "payment-action-id",
                         "status": "REQUIRES_CUSTOMER_ACTION",
                         "nextAction": [
-                            "__typename": "PaymentActionThreeDSecureAuthentication",
+                            "__typename": "PaymentActionThreeDSecureInitiationAction",
                             "bin": "401288"
                         ] as [String: Any]
                     ] as [String: Any]
@@ -703,7 +702,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
                         "id": "payment-action-id",
                         "status": "REQUIRES_CUSTOMER_ACTION",
                         "nextAction": [
-                            "__typename": "PaymentActionThreeDSecureAuthentication",
+                            "__typename": "PaymentActionThreeDSecureInitiationAction",
                             "bin": "401288"
                         ] as [String: Any]
                     ] as [String: Any]
@@ -735,7 +734,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
                     "id": "payment-action-id",
                     "status": "REQUIRES_CUSTOMER_ACTION",
                     "nextAction": [
-                        "__typename": "PaymentActionThreeDSecureChallenge",
+                        "__typename": "PaymentActionThreeDSecureChallengeAction",
                         "acsUrl": "https://acs.example.com",
                         "challengePayload": "payload-data",
                         "mpiTransactionId": "mpi-1"
@@ -765,7 +764,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
                     "id": "payment-action-id",
                     "status": "REQUIRES_CUSTOMER_ACTION",
                     "nextAction": [
-                        "__typename": "PaymentActionThreeDSecureChallenge",
+                        "__typename": "PaymentActionThreeDSecureChallengeAction",
                         "acsUrl": "https://acs.example.com",
                         "challengePayload": "payload-data",
                         "mpiTransactionId": "mpi-1"
@@ -799,7 +798,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
                         "id": "payment-action-id",
                         "status": "REQUIRES_CUSTOMER_ACTION",
                         "nextAction": [
-                            "__typename": "PaymentActionThreeDSecureChallenge",
+                            "__typename": "PaymentActionThreeDSecureChallengeAction",
                             "acsUrl": "https://acs.example.com",
                             "challengePayload": "payload-data",
                             "mpiTransactionId": "mpi-1"
@@ -838,7 +837,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
                         "id": "payment-action-id",
                         "status": "REQUIRES_CUSTOMER_ACTION",
                         "nextAction": [
-                            "__typename": "PaymentActionThreeDSecureChallenge",
+                            "__typename": "PaymentActionThreeDSecureChallengeAction",
                             "acsUrl": "https://acs.example.com",
                             "challengePayload": "payload-data",
                             "mpiTransactionId": "mpi-1"
@@ -879,7 +878,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
                     "id": "payment-action-id",
                     "status": "REQUIRES_CUSTOMER_ACTION",
                     "nextAction": [
-                        "__typename": "PaymentActionThreeDSecureChallenge",
+                        "__typename": "PaymentActionThreeDSecureChallengeAction",
                         "acsUrl": "https://acs.example.com",
                         "challengePayload": "payload-data",
                         "mpiTransactionId": "mpi-1"
@@ -902,60 +901,6 @@ class BTPaymentActionsClient_Tests: XCTestCase {
         ])
     }
 
-    func testHandleNextAction_versionAnomalyWhileThreeDSecureEngaged_firesVerifyFailedWithVersionAnomalyDescription() async throws {
-        let mockCardinalSession = MockCardinalSession()
-        sut.cardinalSession = mockCardinalSession
-
-        mockAPIClient.cannedResponseBodies = [
-            BTJSON(value: [
-                "data": [
-                    "paymentAction": [
-                        "id": "payment-action-id",
-                        "version": 2,
-                        "status": "REQUIRES_CUSTOMER_ACTION",
-                        "nextAction": [
-                            "__typename": "PaymentActionThreeDSecureAuthentication",
-                            "bin": "401288"
-                        ] as [String: Any]
-                    ] as [String: Any]
-                ]
-            ]),
-            BTJSON(value: [
-                "data": [
-                    "signalCustomerActionComplete": [
-                        "paymentAction": [
-                            "id": "payment-action-id",
-                            "version": 1,
-                            "status": "REQUIRES_CUSTOMER_ACTION",
-                            "nextAction": [
-                                "__typename": "PaymentActionThreeDSecureAuthentication",
-                                "bin": "401288"
-                            ] as [String: Any]
-                        ] as [String: Any]
-                    ] as [String: Any]
-                ]
-            ])
-        ]
-
-        do {
-            _ = try await sut.handleNextAction()
-            XCTFail("Expected versionAnomaly to be thrown")
-        } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .versionAnomaly)
-        }
-
-        XCTAssertEqual(mockAPIClient.postedAnalyticsEvents, [
-            BTPaymentActionAnalytics.verifyStarted,
-            BTPaymentActionAnalytics.deviceDataCollectionStarted,
-            BTPaymentActionAnalytics.deviceDataCollectionSucceeded,
-            BTPaymentActionAnalytics.verifyFailed
-        ])
-        XCTAssertEqual(
-            mockAPIClient.postedErrorDescription,
-            BTPaymentActionError.versionAnomaly.localizedDescription
-        )
-    }
-
     func testHandleNextAction_deviceDataRequestedAgain_capTrips_returnsCustomerActionRequiredAndFiresVerifyFailed() async throws {
         let mockCardinalSession = MockCardinalSession()
         sut.cardinalSession = mockCardinalSession
@@ -964,7 +909,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
             "id": "payment-action-id",
             "status": "REQUIRES_CUSTOMER_ACTION",
             "nextAction": [
-                "__typename": "PaymentActionThreeDSecureAuthentication",
+                "__typename": "PaymentActionThreeDSecureInitiationAction",
                 "bin": "401288"
             ] as [String: Any]
         ]
@@ -991,7 +936,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
         )
     }
 
-    func testHandleNextAction_threeDSecureChallengeMissingMpiTransactionID_throwsWithoutCallingCardinal() async throws {
+    func testHandleNextAction_threeDSecureChallengeMissingMPITransactionID_throwsWithoutCallingCardinal() async throws {
         let mockCardinalSession = MockCardinalSession()
         mockCardinalSession.actionCodeToDeliver = .success
         sut.cardinalSession = mockCardinalSession
@@ -1002,7 +947,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
                     "id": "payment-action-id",
                     "status": "REQUIRES_CUSTOMER_ACTION",
                     "nextAction": [
-                        "__typename": "PaymentActionThreeDSecureChallenge",
+                        "__typename": "PaymentActionThreeDSecureChallengeAction",
                         "acsUrl": "https://acs.example.com",
                         "challengePayload": "payload-data"
                     ] as [String: Any]
@@ -1012,9 +957,9 @@ class BTPaymentActionsClient_Tests: XCTestCase {
 
         do {
             _ = try await sut.handleNextAction()
-            XCTFail("Expected missingMpiTransactionID to be thrown")
+            XCTFail("Expected missingMPITransactionID to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .missingMpiTransactionID)
+            XCTAssertEqual(error as? BTPaymentActionError, .missingMPITransactionID)
         }
 
         XCTAssertEqual(mockCardinalSession.continueWithCallCount, 0)

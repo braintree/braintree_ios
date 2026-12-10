@@ -2,8 +2,8 @@ import Foundation
 import BraintreePaymentActions
 
 /// Runs one payment from card submission to a final outcome, playing the merchant for MANUAL
-/// confirmation. After every confirm it re-enters via `handleNextAction` instead of assuming the
-/// payment completed.
+/// confirmation. After a confirm, the reported state is the result (as in a card-only flow), unless 3D Secure
+/// is still pending, in which case it re-enters via `handleNextAction` instead of assuming the payment completed.
 @MainActor
 struct PaymentFlowDriver {
 
@@ -22,7 +22,10 @@ struct PaymentFlowDriver {
             switch outcome.status {
             case .confirmationRequired where confirmation == .manual:
                 onProgress("Merchant confirming Payment Action...")
-                try await service.confirm(paymentActionID: outcome.paymentActionID)
+                let confirmed = try await service.confirm(paymentActionID: outcome.paymentActionID)
+                if confirmed.status != .customerActionRequired {
+                    return confirmed
+                }
                 onProgress("Continuing from the Payment Action's state...")
                 outcome = try await service.handleNextAction()
                 isSubmitResult = false

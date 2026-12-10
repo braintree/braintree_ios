@@ -148,7 +148,7 @@ final class BTPaymentActionThreeDSecureProvider {
 
     /// Runs Cardinal's device data collection step.
     ///
-    /// The `PaymentActionThreeDSecureAuthentication` `nextAction`'s `bin` field is not used here — it's
+    /// The `PaymentActionThreeDSecureInitiationAction` `nextAction`'s `bin` field is not used here — it's
     /// needed by the web SDK's device data collection step only. CardinalMobile's non-deprecated
     /// `setup` overload on iOS/Android takes no account number at all.
     /// - Returns: the `dfReferenceId` to report via `signalCustomerActionComplete(.deviceDataCollection(...))`.

@@ -47,8 +47,17 @@ class LivePaymentActionsFlowService: PaymentActionsFlowService {
         return PaymentOutcome(try await client.submitForPaymentAction(card))
     }
 
-    func confirm(paymentActionID: String) async throws {
-        throw PaymentActionsDemoError.confirmRouteUnavailable
+    func confirm(paymentActionID: String) async throws -> PaymentOutcome {
+        let confirmed: BraintreeDemoMerchantAPIClient.PaymentActionDetail = try await withCheckedThrowingContinuation { continuation in
+            BraintreeDemoMerchantAPIClient.shared.confirmPaymentAction(paymentActionID: paymentActionID) { detail, error in
+                if let detail {
+                    continuation.resume(returning: detail)
+                } else {
+                    continuation.resume(throwing: error ?? PaymentActionsDemoError.unexpectedState)
+                }
+            }
+        }
+        return PaymentOutcome(status: PaymentOutcome.Status(serverStatus: confirmed.status), paymentActionID: confirmed.id)
     }
 
     func handleNextAction() async throws -> PaymentOutcome {
@@ -65,6 +74,21 @@ private extension PaymentOutcome {
 }
 
 private extension PaymentOutcome.Status {
+
+    /// Maps the status string the merchant server's confirm route returns.
+    init(serverStatus: String) {
+        switch serverStatus.uppercased() {
+        case "SUCCEEDED": self = .success
+        case "REQUIRES_CAPTURE": self = .capturePending
+        case "READY_FOR_CONFIRMATION": self = .confirmationRequired
+        case "REQUIRES_PAYMENT_METHOD": self = .declined
+        case "REQUIRES_CUSTOMER_ACTION": self = .customerActionRequired
+        case "PROCESSING": self = .processing
+        case "CANCELED", "CANCELLED": self = .canceled
+        case "EXPIRED": self = .expired
+        default: self = .unrecognized
+        }
+    }
 
     init(_ result: BTPaymentActionResult) {
         switch result.type {

@@ -12,7 +12,7 @@ struct BTPaymentAction: Equatable {
 
     let id: String
     let status: BTPaymentActionStatus
-    let version: Int?
+    let version: String?
     let nextAction: BTNextAction?
 
     // MARK: - Initializer
@@ -20,7 +20,7 @@ struct BTPaymentAction: Equatable {
     init(
         id: String,
         status: BTPaymentActionStatus,
-        version: Int? = nil,
+        version: String? = nil,
         nextAction: BTNextAction? = nil
     ) {
         self.id = id
@@ -44,7 +44,7 @@ struct BTPaymentAction: Equatable {
 
         self.id = id
         self.status = BTPaymentActionStatus.status(from: statusString)
-        self.version = json["version"].asNumber()?.intValue
+        self.version = json["version"].asString()
         self.nextAction = try BTPaymentActionNextActionRegistry.shared.resolve(json: json["nextAction"])
     }
 }
