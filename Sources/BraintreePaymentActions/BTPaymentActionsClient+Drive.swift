@@ -9,9 +9,10 @@ extension BTPaymentActionsClient {
     // MARK: - Internal Methods
 
     /// Drives the Payment Action forward until a terminal outcome or a handoff boundary, running any
-    /// recognized 3D Secure step along the way. The caller owns the in-flight guard.
-    /// - Parameter startingPaymentAction: the Payment Action to start from. When `nil`, the current one is
-    ///   fetched first.
+    /// recognized 3D Secure step along the way. Shared by `submitForPaymentAction` and `handleNextAction`;
+    /// the caller owns the in-flight guard.
+    /// - Parameter startingPaymentAction: the Payment Action to start from, e.g. the response to
+    ///   `setPaymentActionPaymentMethod`. When `nil`, the current one is fetched first.
     @MainActor
     func drive(startingWith startingPaymentAction: BTPaymentAction?) async throws -> BTPaymentActionResult {
         // Shared across every step in this call so device data collection and the challenge use the same
@@ -19,8 +20,8 @@ extension BTPaymentActionsClient {
         var threeDSecureProvider: BTPaymentActionThreeDSecureProvider?
 
         // Tracks whether this call ever actually drove a 3DS action, so the `payment-actions:verify:*`
-        // lifecycle events only fire for calls that engaged 3DS — many calls never touch 3DS at all
-        // (e.g. a Payment Action that's already `.readyForConfirmation`).
+        // lifecycle events only fire for calls that engaged 3DS — many calls never
+        // touch 3DS at all (e.g. a Payment Action that's already `.readyForConfirmation`).
         var didEngageThreeDSecure = false
 
         // Not `[weak self]`: `handler` is local and never outlives this call, so there's no retain cycle,

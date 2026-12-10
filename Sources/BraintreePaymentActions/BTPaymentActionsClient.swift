@@ -22,7 +22,8 @@ import BraintreeCore
     /// is main-actor-isolated and can't be used as a stored-property initializer value.
     var applicationStateProvider: ApplicationStateProviding?
 
-    /// Tracks whether a `handleNextAction` drive loop is already in flight on this client instance.
+    /// Tracks whether a `submitForPaymentAction` or `handleNextAction` call is already in flight on this
+    /// client instance. Shared by both, since both drive the same Payment Action.
     var isHandlingNextAction = false
 
     /// Options customizing the 3D Secure challenge presented during the Payment Actions drive path. Applies to
@@ -74,11 +75,17 @@ import BraintreeCore
         }
     }
     
-    /// Submit a payment method for a Payment Action.
-    /// - Parameter request: The payment method details to submit — e.g. a `BTCardPaymentActionRequest`.
-    /// - Returns: the resulting `BTPaymentActionStatus`.
+    /// Submit a payment method for a Payment Action, then drives the Payment Action forward from the state
+    /// the server returns, exactly as `handleNextAction` does: a recognized 3D Secure `nextAction` runs
+    /// device data collection and the challenge, so the result is already the final one. See
+    /// `handleNextAction` for how each result is reached.
+    /// - Parameter request: The payment method details to submit — e.g. a `BTCreditCard`.
+    /// - Returns: the resulting `BTPaymentActionResult`.
     /// - Throws: `BTPaymentActionError.clientTokenRequired` if this client was created with a
-    ///   tokenization key, or an `Error` describing the underlying failure.
+    ///   tokenization key, `BTPaymentActionError.submitForPaymentActionAlreadyInProgress` if called while a
+    ///   previous submit or `handleNextAction` call on this instance hasn't completed, or the
+    ///   underlying network/decoding/3DS error.
+    @MainActor
     public func submitForPaymentAction(
         _ request: BTPaymentActionRequest
     ) async throws -> BTPaymentActionResult {
@@ -86,14 +93,16 @@ import BraintreeCore
             throw BTPaymentActionError.clientTokenRequired
         }
 
-        do {
-            let body = try SetPaymentActionPaymentMethodGraphQLBody(request: request)
-            let paymentAction = try await setPaymentActionPaymentMethod(body)
-            return result(from: paymentAction)
-        } catch {
-            // TODO: Replace with the exact error type in a later PR.
-            throw error
+        guard !isHandlingNextAction else {
+            throw BTPaymentActionError.submitForPaymentActionAlreadyInProgress
         }
+
+        isHandlingNextAction = true
+        defer { isHandlingNextAction = false }
+
+        let body = try SetPaymentActionPaymentMethodGraphQLBody(request: request)
+        let paymentAction = try await setPaymentActionPaymentMethod(body)
+        return try await drive(startingWith: paymentAction)
     }
     
     /// Drives the Payment Action forward from its current server state until a terminal outcome or
@@ -132,8 +141,8 @@ import BraintreeCore
     /// - Returns: the resulting `BTPaymentActionResult`.
     /// - Throws: `BTPaymentActionError.clientTokenRequired` if this client was created with a
     ///   tokenization key, `BTPaymentActionError.handleNextActionAlreadyInProgress` if called while a
-    ///   previous invocation on this instance hasn't completed, or the underlying fetch/decoding/3DS
-    ///   error.
+    ///   previous submit or `handleNextAction` call on this instance hasn't completed, or the underlying
+    ///   fetch/decoding/3DS error.
     @MainActor
     public func handleNextAction() async throws -> BTPaymentActionResult {
         guard apiClient.authorization.type == .clientToken else {

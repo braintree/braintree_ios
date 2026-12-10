@@ -129,8 +129,8 @@ final class FakePaymentActionsServer: @unchecked Sendable {
                 hasAuthenticated = false
                 stage = confirmation == .manual ? .readyForConfirmation : .awaitingDeviceData
                 if softDeclines && confirmation == .automatic {
-                    // This response and the next two fetches report `PROCESSING`.
-                    processingResponsesRemaining = 3
+                    // This response and the next fetch report `PROCESSING`.
+                    processingResponsesRemaining = 2
                 }
             case .getPaymentAction:
                 break

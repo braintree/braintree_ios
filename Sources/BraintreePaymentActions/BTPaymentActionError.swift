@@ -63,6 +63,10 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
     /// client token, matching the existing 3D Secure module's same requirement.
     case clientTokenRequired
 
+    /// 17. `submitForPaymentAction` was called while a previous `submitForPaymentAction` or
+    /// `handleNextAction` invocation on this client was still in flight.
+    case submitForPaymentActionAlreadyInProgress
+
     public static var errorDomain: String {
         "com.braintreepayments.BTPaymentActionErrorDomain"
     }
@@ -101,6 +105,8 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
             return 15
         case .clientTokenRequired:
             return 16
+        case .submitForPaymentActionAlreadyInProgress:
+            return 17
         }
     }
     
@@ -138,6 +144,8 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
             return "CardinalMobile reported a validated 3D Secure challenge with no serverJWT."
         case .clientTokenRequired:
             return "A client token must be used for Payment Actions integrations."
+        case .submitForPaymentActionAlreadyInProgress:
+            return "submitForPaymentAction was called while a previous invocation on this client was still in flight."
         }
     }
     

@@ -32,25 +32,21 @@ class BTPaymentActionsThreeDSecure_IntegrationTests: XCTestCase {
 
     // MARK: - AUTOMATIC Confirmation
 
-    func testHandleNextAction_autoConfirmWithChallenge_completes() async throws {
+    func testSubmitForPaymentAction_autoConfirmWithChallenge_runsThreeDSecureAndCompletes() async throws {
         fakeServer = FakePaymentActionsServer(confirmation: .automatic, authentication: .challenge)
         let client = makeClient()
 
-        let submitResult = try await client.submitForPaymentAction(cardRequest)
-        XCTAssertEqual(submitResult.type, .customerActionRequired)
-
-        let result = try await client.handleNextAction()
+        let result = try await client.submitForPaymentAction(cardRequest)
 
         XCTAssertEqual(result.type, .completed)
         XCTAssertEqual(fakeServer.completedActions, ["deviceDataCollection", "challenge"])
     }
 
-    func testHandleNextAction_autoConfirmFrictionless_completesWithoutChallenge() async throws {
+    func testSubmitForPaymentAction_autoConfirmFrictionless_completesWithoutChallenge() async throws {
         fakeServer = FakePaymentActionsServer(confirmation: .automatic, authentication: .frictionless)
         let client = makeClient()
 
-        _ = try await client.submitForPaymentAction(cardRequest)
-        let result = try await client.handleNextAction()
+        let result = try await client.submitForPaymentAction(cardRequest)
 
         XCTAssertEqual(result.type, .completed)
         XCTAssertEqual(fakeServer.completedActions, ["deviceDataCollection"])
@@ -58,15 +54,15 @@ class BTPaymentActionsThreeDSecure_IntegrationTests: XCTestCase {
 
     // MARK: - MANUAL Confirmation
 
-    func testHandleNextAction_manualConfirmWithChallenge_confirmsThenCompletes() async throws {
+    func testManualConfirmWithChallenge_confirmsThenCompletes() async throws {
         fakeServer = FakePaymentActionsServer(confirmation: .manual, authentication: .challenge)
         let client = makeClient()
 
         let submitResult = try await client.submitForPaymentAction(cardRequest)
         XCTAssertEqual((submitResult as? BTServerActionRequiredResult)?.serverAction, .confirm)
 
-        // Re-entry after the merchant's out-of-band confirm picks up the new server state: the SDK runs
-        // 3DS, and the server then asks for a second confirm (this time of the authenticated payment).
+        // Submit stops at the first confirm. After the merchant's confirm, handleNextAction picks up the new
+        // server state: the SDK runs 3DS, and the server then asks for a second confirm (of the authenticated payment).
         fakeServer.confirm()
         let authenticatedResult = try await client.handleNextAction()
         XCTAssertEqual((authenticatedResult as? BTServerActionRequiredResult)?.serverAction, .confirm)
@@ -77,25 +73,23 @@ class BTPaymentActionsThreeDSecure_IntegrationTests: XCTestCase {
         XCTAssertEqual(result.type, .completed)
     }
 
-    func testHandleNextAction_manualCapture_endsAtCaptureHandoff() async throws {
+    func testSubmitForPaymentAction_manualCapture_endsAtCaptureHandoff() async throws {
         fakeServer = FakePaymentActionsServer(confirmation: .automatic, capture: .manual, authentication: .challenge)
         let client = makeClient()
 
-        _ = try await client.submitForPaymentAction(cardRequest)
-        let result = try await client.handleNextAction()
+        let result = try await client.submitForPaymentAction(cardRequest)
 
         XCTAssertEqual((result as? BTServerActionRequiredResult)?.serverAction, .capture)
     }
 
     // MARK: - Abandoned Challenge
 
-    func testHandleNextAction_challengeCanceled_returnsCanceledThenRetrySucceeds() async throws {
+    func testSubmitForPaymentAction_challengeCanceled_returnsCanceledThenRetrySucceeds() async throws {
         fakeServer = FakePaymentActionsServer(confirmation: .automatic, authentication: .challenge)
         let client = makeClient()
         mockCardinalSession.actionCodeToDeliver = .cancel
 
-        _ = try await client.submitForPaymentAction(cardRequest)
-        let canceledResult = try await client.handleNextAction()
+        let canceledResult = try await client.submitForPaymentAction(cardRequest)
         XCTAssertEqual(canceledResult.type, .threeDSecureCanceled)
 
         // The Payment Action is still alive, so the shopper can retry.
@@ -109,20 +103,18 @@ class BTPaymentActionsThreeDSecure_IntegrationTests: XCTestCase {
     // These run against the fake server's assumed contract (`processing` then `requires_customer_action`).
     // The ADR is unmerged and nonce reuse is server-side, so re-verify against real sandbox once deployed.
 
-    func testHandleNextAction_autoConfirmSoftDecline_authenticatesAndCompletes() async throws {
+    func testSubmitForPaymentAction_autoConfirmSoftDecline_authenticatesAndCompletes() async throws {
         fakeServer = FakePaymentActionsServer(confirmation: .automatic, authentication: .challenge, softDeclines: true)
         let client = makeClient()
 
-        let submitResult = try await client.submitForPaymentAction(cardRequest)
-        XCTAssertEqual(submitResult.type, .processing)
-
-        let result = try await client.handleNextAction()
+        // Submit waits out the PROCESSING responses, then runs 3DS.
+        let result = try await client.submitForPaymentAction(cardRequest)
 
         XCTAssertEqual(result.type, .completed)
         XCTAssertEqual(fakeServer.completedActions, ["deviceDataCollection", "challenge"])
     }
 
-    func testHandleNextAction_manualConfirmSoftDecline_authenticatesThenAwaitsSecondConfirm() async throws {
+    func testManualConfirmSoftDecline_authenticatesThenAwaitsSecondConfirm() async throws {
         fakeServer = FakePaymentActionsServer(confirmation: .manual, authentication: .challenge, softDeclines: true)
         let client = makeClient()
 
