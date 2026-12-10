@@ -92,12 +92,19 @@ final class NextActionHandler {
     // MARK: - Internal Methods
 
     /// Drives the Payment Action forward until it reaches a terminal state or a handoff boundary.
+    /// - Parameter startingPaymentAction: the Payment Action to start from, e.g. the response to
+    ///   `setPaymentActionPaymentMethod`. When `nil`, the loop fetches the current one first.
     /// - Returns: the last-fetched `BTPaymentAction` at a non-`.processing` status (or at
     ///   `.processing` if the bounded re-check attempts were exhausted), or `.threeDSecureCanceled`
     ///   if the customer abandoned or timed out of a challenge.
     /// - Throws: the underlying fetch/resolve error.
-    func drive() async throws -> DriveResult {
-        var paymentAction = try await fetchPaymentAction()
+    func drive(startingWith startingPaymentAction: BTPaymentAction? = nil) async throws -> DriveResult {
+        var paymentAction: BTPaymentAction
+        if let startingPaymentAction {
+            paymentAction = startingPaymentAction
+        } else {
+            paymentAction = try await fetchPaymentAction()
+        }
         var processingAttempts = 0
         var resolvedSteps = Set<ResolvedStep>()
 

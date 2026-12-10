@@ -78,6 +78,34 @@ class NextActionHandler_Tests: XCTestCase {
         XCTAssertEqual(fetchCount, 3)
     }
 
+    // MARK: - drive(startingWith:)
+
+    func testDrive_startingPaymentActionProvided_doesNotFetchFirst() async throws {
+        var fetchCount = 0
+        let handler = NextActionHandler(processingRetryDelayNanoseconds: 0) {
+            fetchCount += 1
+            return BTPaymentAction(id: "pa-id", status: .succeeded)
+        }
+
+        let result = try await handler.drive(startingWith: BTPaymentAction(id: "pa-id", status: .readyForConfirmation))
+
+        XCTAssertEqual(paymentAction(from: result)?.status, .readyForConfirmation)
+        XCTAssertEqual(fetchCount, 0)
+    }
+
+    func testDrive_startingPaymentActionProcessing_fetchesToSettle() async throws {
+        var fetchCount = 0
+        let handler = NextActionHandler(processingRetryDelayNanoseconds: 0) {
+            fetchCount += 1
+            return BTPaymentAction(id: "pa-id", status: .succeeded)
+        }
+
+        let result = try await handler.drive(startingWith: BTPaymentAction(id: "pa-id", status: .processing))
+
+        XCTAssertEqual(paymentAction(from: result)?.status, .succeeded)
+        XCTAssertEqual(fetchCount, 1)
+    }
+
     // MARK: - drive() - Version handling
 
     func testDrive_versionIncreasesAcrossFetches_doesNotThrow() async throws {
