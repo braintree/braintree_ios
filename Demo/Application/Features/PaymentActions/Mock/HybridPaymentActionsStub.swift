@@ -77,7 +77,6 @@ final class HybridPaymentActionsStub: @unchecked Sendable {
     private var nonce = ""
     private var bin = ""
     private var stage = Stage.requiresPaymentMethod
-    private var hasAuthenticated = false
     private var challenge: Challenge?
     private var version = 0
     private var lastFailureDescription: String?
@@ -106,7 +105,6 @@ final class HybridPaymentActionsStub: @unchecked Sendable {
             nonce = ""
             bin = ""
             stage = .requiresPaymentMethod
-            hasAuthenticated = false
             challenge = nil
             version = 0
             return paymentActionID
@@ -134,19 +132,15 @@ final class HybridPaymentActionsStub: @unchecked Sendable {
     }
 
     /// Plays the merchant server confirming the Payment Action.
-    /// - Returns: the Payment Action's state after the confirm: `.customerActionRequired` while 3DS is
-    ///   still pending, otherwise the authorized outcome.
+    /// A single confirm is all there is: the Payment Action then asks for 3D Secure and authorizes once it
+    /// completes.
+    /// - Returns: the Payment Action's state after the confirm, which is `.customerActionRequired` while
+    ///   3DS is pending.
     func confirm() throws -> PaymentOutcome {
         let confirmed: PaymentOutcome? = withLock {
             guard stage == .readyForConfirmation else { return nil }
-            stage = hasAuthenticated ? .authorized : .awaitingDeviceData
-            let status: PaymentOutcome.Status
-            if stage == .authorized {
-                status = options.capture == .manual ? .capturePending : .success
-            } else {
-                status = .customerActionRequired
-            }
-            return PaymentOutcome(status: status, paymentActionID: paymentActionID)
+            stage = .awaitingDeviceData
+            return PaymentOutcome(status: .customerActionRequired, paymentActionID: paymentActionID)
         }
         guard let confirmed else { throw PaymentActionsDemoError.unexpectedState }
         return confirmed
@@ -169,7 +163,6 @@ final class HybridPaymentActionsStub: @unchecked Sendable {
             switch operation {
             case .setPaymentMethod:
                 withLock {
-                    hasAuthenticated = false
                     challenge = nil
                     stage = options.confirmation == .manual ? .readyForConfirmation : .awaitingDeviceData
                 }
@@ -212,8 +205,7 @@ final class HybridPaymentActionsStub: @unchecked Sendable {
 
     /// Callers hold the lock.
     private func finishAuthentication() {
-        hasAuthenticated = true
-        stage = options.confirmation == .manual ? .readyForConfirmation : .authorized
+        stage = .authorized
     }
 
     // MARK: - Real Gateway Lookup

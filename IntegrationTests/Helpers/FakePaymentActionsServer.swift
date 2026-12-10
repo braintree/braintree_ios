@@ -63,7 +63,6 @@ final class FakePaymentActionsServer: @unchecked Sendable {
     private let lock = NSLock()
     private var descriptor: HTTPStubsDescriptor?
     private var stage = Stage.awaitingDeviceData
-    private var hasAuthenticated = false
     private var version = 0
     private var processingResponsesRemaining = 0
     private var receivedCompletedActions: [String] = []
@@ -100,11 +99,12 @@ final class FakePaymentActionsServer: @unchecked Sendable {
         withLock { receivedCompletedActions }
     }
 
-    /// Plays the merchant server confirming a Payment Action that's `READY_FOR_CONFIRMATION`.
+    /// Plays the merchant server confirming a Payment Action that's `READY_FOR_CONFIRMATION`. A single confirm
+    /// is all there is: the Payment Action then asks for 3D Secure and authorizes once it completes.
     func confirm() {
         withLock {
             guard stage == .readyForConfirmation else { return }
-            stage = hasAuthenticated ? .authorized : .awaitingDeviceData
+            stage = .awaitingDeviceData
             if softDeclines {
                 processingResponsesRemaining = 2
             }
@@ -126,7 +126,6 @@ final class FakePaymentActionsServer: @unchecked Sendable {
         withLock {
             switch operation {
             case .setPaymentMethod:
-                hasAuthenticated = false
                 stage = confirmation == .manual ? .readyForConfirmation : .awaitingDeviceData
                 if softDeclines && confirmation == .automatic {
                     // This response and the next fetch report `PROCESSING`.
@@ -163,8 +162,7 @@ final class FakePaymentActionsServer: @unchecked Sendable {
 
     /// Callers hold the lock.
     private func finishAuthentication() {
-        hasAuthenticated = true
-        stage = confirmation == .manual ? .readyForConfirmation : .authorized
+        stage = .authorized
     }
 
     // MARK: - Responses

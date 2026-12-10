@@ -54,23 +54,20 @@ class BTPaymentActionsThreeDSecure_IntegrationTests: XCTestCase {
 
     // MARK: - MANUAL Confirmation
 
-    func testManualConfirmWithChallenge_confirmsThenCompletes() async throws {
+    func testManualConfirmWithChallenge_confirmsOnceThenCompletes() async throws {
         fakeServer = FakePaymentActionsServer(confirmation: .manual, authentication: .challenge)
         let client = makeClient()
 
         let submitResult = try await client.submitForPaymentAction(cardRequest)
         XCTAssertEqual((submitResult as? BTServerActionRequiredResult)?.serverAction, .confirm)
 
-        // Submit stops at the first confirm. After the merchant's confirm, handleNextAction picks up the new
-        // server state: the SDK runs 3DS, and the server then asks for a second confirm (of the authenticated payment).
-        fakeServer.confirm()
-        let authenticatedResult = try await client.handleNextAction()
-        XCTAssertEqual((authenticatedResult as? BTServerActionRequiredResult)?.serverAction, .confirm)
-        XCTAssertEqual(fakeServer.completedActions, ["deviceDataCollection", "challenge"])
-
+        // Submit stops at the confirm. After the merchant's single confirm, handleNextAction picks up the new
+        // server state: the SDK runs 3DS, and the Payment Action then authorizes with no second confirm.
         fakeServer.confirm()
         let result = try await client.handleNextAction()
+
         XCTAssertEqual(result.type, .completed)
+        XCTAssertEqual(fakeServer.completedActions, ["deviceDataCollection", "challenge"])
     }
 
     func testSubmitForPaymentAction_manualCapture_endsAtCaptureHandoff() async throws {
@@ -114,19 +111,16 @@ class BTPaymentActionsThreeDSecure_IntegrationTests: XCTestCase {
         XCTAssertEqual(fakeServer.completedActions, ["deviceDataCollection", "challenge"])
     }
 
-    func testManualConfirmSoftDecline_authenticatesThenAwaitsSecondConfirm() async throws {
+    func testManualConfirmSoftDecline_authenticatesAndCompletesAfterOneConfirm() async throws {
         fakeServer = FakePaymentActionsServer(confirmation: .manual, authentication: .challenge, softDeclines: true)
         let client = makeClient()
 
         _ = try await client.submitForPaymentAction(cardRequest)
         fakeServer.confirm()
-        let authenticatedResult = try await client.handleNextAction()
-        XCTAssertEqual((authenticatedResult as? BTServerActionRequiredResult)?.serverAction, .confirm)
-        XCTAssertEqual(fakeServer.completedActions, ["deviceDataCollection", "challenge"])
-
-        fakeServer.confirm()
         let result = try await client.handleNextAction()
+
         XCTAssertEqual(result.type, .completed)
+        XCTAssertEqual(fakeServer.completedActions, ["deviceDataCollection", "challenge"])
     }
 
     // MARK: - Blocked On Server Work
