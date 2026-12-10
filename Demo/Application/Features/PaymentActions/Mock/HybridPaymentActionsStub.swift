@@ -132,8 +132,6 @@ final class HybridPaymentActionsStub: @unchecked Sendable {
     }
 
     /// Plays the merchant server confirming the Payment Action.
-    /// A single confirm is all there is: the Payment Action then asks for 3D Secure and authorizes once it
-    /// completes.
     /// - Returns: the Payment Action's state after the confirm, which is `.customerActionRequired` while
     ///   3DS is pending.
     func confirm() throws -> PaymentOutcome {

@@ -61,8 +61,6 @@ class BTPaymentActionsThreeDSecure_IntegrationTests: XCTestCase {
         let submitResult = try await client.submitForPaymentAction(cardRequest)
         XCTAssertEqual((submitResult as? BTServerActionRequiredResult)?.serverAction, .confirm)
 
-        // Submit stops at the confirm. After the merchant's single confirm, handleNextAction picks up the new
-        // server state: the SDK runs 3DS, and the Payment Action then authorizes with no second confirm.
         fakeServer.confirm()
         let result = try await client.handleNextAction()
 

@@ -99,8 +99,7 @@ final class FakePaymentActionsServer: @unchecked Sendable {
         withLock { receivedCompletedActions }
     }
 
-    /// Plays the merchant server confirming a Payment Action that's `READY_FOR_CONFIRMATION`. A single confirm
-    /// is all there is: the Payment Action then asks for 3D Secure and authorizes once it completes.
+    /// Plays the merchant server confirming a Payment Action that's `READY_FOR_CONFIRMATION`.
     func confirm() {
         withLock {
             guard stage == .readyForConfirmation else { return }
