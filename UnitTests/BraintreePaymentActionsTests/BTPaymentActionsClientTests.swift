@@ -142,14 +142,82 @@ class BTPaymentActionsClient_Tests: XCTestCase {
         XCTAssertFalse(result is BTServerActionRequiredResult)
     }
 
-    func testSubmitForPaymentAction_processing_returnsProcessingResult() async throws {
-        stubResponse(id: "payment-action-id", status: "PROCESSING")
+    func testSubmitForPaymentAction_processing_pollsUntilSettledAndReturnsFinalResult() async throws {
+        mockAPIClient.cannedResponseBodies = [
+            BTJSON(value: [
+                "data": [
+                    "setPaymentActionPaymentMethod": [
+                        "paymentAction": ["id": "payment-action-id", "status": "PROCESSING"] as [String: Any]
+                    ] as [String: Any]
+                ]
+            ]),
+            BTJSON(value: [
+                "data": ["paymentAction": ["id": "payment-action-id", "status": "SUCCEEDED"] as [String: Any]]
+            ])
+        ]
 
         let result = try await sut.submitForPaymentAction(MockPaymentActionRequest())
 
-        XCTAssertEqual(result.type, .processing)
+        XCTAssertEqual(result.type, .completed)
         XCTAssertEqual(result.id, "payment-action-id")
-        XCTAssertFalse(result is BTServerActionRequiredResult)
+    }
+
+    func testSubmitForPaymentAction_threeDSecureRequired_drivesDeviceDataCollectionAndReturnsFinalResult() async throws {
+        sut.cardinalSession = MockCardinalSession()
+        mockAPIClient.cannedResponseBodies = [
+            BTJSON(value: [
+                "data": [
+                    "setPaymentActionPaymentMethod": [
+                        "paymentAction": [
+                            "id": "payment-action-id",
+                            "status": "REQUIRES_CUSTOMER_ACTION",
+                            "nextAction": [
+                                "__typename": "PaymentActionThreeDSecureInitiationAction",
+                                "bin": "401288"
+                            ] as [String: Any]
+                        ] as [String: Any]
+                    ] as [String: Any]
+                ]
+            ]),
+            BTJSON(value: [
+                "data": [
+                    "signalCustomerActionComplete": [
+                        "paymentAction": ["id": "payment-action-id", "status": "READY_FOR_CONFIRMATION"] as [String: Any]
+                    ] as [String: Any]
+                ]
+            ])
+        ]
+
+        let result = try await sut.submitForPaymentAction(MockPaymentActionRequest())
+
+        XCTAssertEqual((result as? BTServerActionRequiredResult)?.serverAction, .confirm)
+        XCTAssertEqual(mockAPIClient.postedAnalyticsEvents, [
+            BTPaymentActionAnalytics.setPaymentActionPaymentMethodStarted,
+            BTPaymentActionAnalytics.setPaymentActionPaymentMethodSucceeded,
+            BTPaymentActionAnalytics.verifyStarted,
+            BTPaymentActionAnalytics.deviceDataCollectionStarted,
+            BTPaymentActionAnalytics.deviceDataCollectionSucceeded,
+            BTPaymentActionAnalytics.verifySucceeded
+        ])
+    }
+
+    func testSubmitForPaymentAction_whileAnotherCallInFlight_throwsAlreadyInProgress() async {
+        sut.isHandlingNextAction = true
+
+        do {
+            _ = try await sut.submitForPaymentAction(MockPaymentActionRequest())
+            XCTFail("Expected submitForPaymentActionAlreadyInProgress to be thrown")
+        } catch {
+            XCTAssertEqual(error as? BTPaymentActionError, .submitForPaymentActionAlreadyInProgress)
+        }
+    }
+
+    func testSubmitForPaymentAction_afterCompleting_clearsInFlightFlag() async throws {
+        stubResponse(id: "payment-action-id", status: "SUCCEEDED")
+
+        _ = try await sut.submitForPaymentAction(MockPaymentActionRequest())
+
+        XCTAssertFalse(sut.isHandlingNextAction)
     }
 
     func testSubmitForPaymentAction_succeeded_returnsCompletedResult() async throws {
