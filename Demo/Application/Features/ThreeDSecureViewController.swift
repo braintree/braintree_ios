@@ -61,6 +61,7 @@ class ThreeDSecureViewController: PaymentButtonBaseViewController {
             self.threeDSecureClient.start(threeDSecureRequest) { threeDSecureResult, error in
                 self.callbackCount += 1
                 self.updateCallbackCount()
+                self.logFinalResult(threeDSecureResult, error: error)
 
                 guard let threeDSecureResult else {
                     if error as? BTThreeDSecureError == .canceled {
@@ -83,6 +84,34 @@ class ThreeDSecureViewController: PaymentButtonBaseViewController {
                 }
             }
         }
+    }
+
+    private func logFinalResult(_ result: BTThreeDSecureResult?, error: Error?) {
+        let info = result?.tokenizedCard?.threeDSecureInfo
+        let nsError = error as NSError?
+        print("""
+        ===== 3DS FINAL RESULT (copy from here) =====
+        result: \(result == nil ? "nil" : "non-nil")
+        error: \(error.map { String(describing: $0) } ?? "nil")
+        error.domain: \(nsError?.domain ?? "nil")
+        error.code: \(nsError.map { String($0.code) } ?? "nil")
+        error.localizedDescription: \(error?.localizedDescription ?? "nil")
+        result.errorMessage: \(result?.errorMessage ?? "nil")
+        info.status: \(info?.status ?? "nil")
+        info.liabilityShifted: \(info?.liabilityShifted ?? false)
+        info.liabilityShiftPossible: \(info?.liabilityShiftPossible ?? false)
+        info.wasVerified: \(info?.wasVerified ?? false)
+        info.threeDSecureVersion: \(info?.threeDSecureVersion ?? "nil")
+        info.enrolled: \(info?.enrolled ?? "nil")
+        info.lookupTransactionStatus: \(info?.lookupTransactionStatus ?? "nil")
+        info.lookupTransactionStatusReason: \(info?.lookupTransactionStatusReason ?? "nil")
+        info.authenticationTransactionStatus: \(info?.authenticationTransactionStatus ?? "nil")
+        info.authenticationTransactionStatusReason: \(info?.authenticationTransactionStatusReason ?? "nil")
+        info.eciFlag: \(info?.eciFlag ?? "nil")
+        info.acsTransactionID: \(info?.acsTransactionID ?? "nil")
+        info.dsTransactionID: \(info?.dsTransactionID ?? "nil")
+        ===== END 3DS FINAL RESULT =====
+        """)
     }
 
     @objc func tappedToAutofill3DSCard() {
@@ -113,10 +142,11 @@ class ThreeDSecureViewController: PaymentButtonBaseViewController {
             billingAddress: billingAddress,
             email: "test@example.com",
             renderTypes: [.otp, .singleSelect, .multiSelect, .oob, .html],
-            requestedExemptionType: .lowValue,
+            requestedExemptionType: .unspecified,
             shippingMethod: .sameDay,
             uiType: .both,
-            v2UICustomization: createUICustomization()
+            v2UICustomization: createUICustomization(),
+            requestorAppURL: "com.braintreepayments.Demo.payments://x-callback-url/braintree/threedsecure"
         )
         
         request.threeDSecureRequestDelegate = self
@@ -196,7 +226,27 @@ extension ThreeDSecureViewController: BTThreeDSecureRequestDelegate {
         lookupResult: BTThreeDSecureResult,
         next: @escaping () -> Void
     ) {
-        // Optionally inspect the result and prepare UI if a challenge is required
+        let lookup = lookupResult.lookup
+        let info = lookupResult.tokenizedCard?.threeDSecureInfo
+        print("""
+        ===== 3DS LOOKUP (copy from here) =====
+        errorMessage: \(lookupResult.errorMessage ?? "nil")
+        lookup.threeDSecureVersion: \(lookup?.threeDSecureVersion ?? "nil")
+        lookup.isThreeDSecureVersion2: \(lookup?.isThreeDSecureVersion2 ?? false)
+        lookup.requiresUserAuthentication: \(lookup?.requiresUserAuthentication ?? false)
+        lookup.transactionID: \(lookup?.transactionID ?? "nil")
+        lookup.acsURL: \(lookup?.acsURL?.absoluteString ?? "nil")
+        info.enrolled: \(info?.enrolled ?? "nil")
+        info.status: \(info?.status ?? "nil")
+        info.liabilityShifted: \(info?.liabilityShifted ?? false)
+        info.liabilityShiftPossible: \(info?.liabilityShiftPossible ?? false)
+        info.lookupTransactionStatus: \(info?.lookupTransactionStatus ?? "nil")
+        info.lookupTransactionStatusReason: \(info?.lookupTransactionStatusReason ?? "nil")
+        info.authenticationTransactionStatus: \(info?.authenticationTransactionStatus ?? "nil")
+        info.authenticationTransactionStatusReason: \(info?.authenticationTransactionStatusReason ?? "nil")
+        info.eciFlag: \(info?.eciFlag ?? "nil")
+        ===== END 3DS LOOKUP =====
+        """)
         next()
     }
 }
