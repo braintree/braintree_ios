@@ -162,10 +162,10 @@ Default to `struct`/`enum` for new Swift types. Use `class` only when you need:
 
 ## Testing Conventions
 
+- Write unit tests with Swift Testing (`@Suite`, `@Test`, `#expect`/`#require`), following the [Testing section of `STYLE_GUIDE.md`](STYLE_GUIDE.md#testing). Don't add new XCTest unit tests: XCTest is being phased out, and existing XCTest tests are converted as they're touched. The Demo UI Tests target stays on XCTest.
 - Test files mirror source files: `BTCardClient.swift` → `BTCardClient_Tests.swift`.
 - Use `MockAPIClient` (from `BraintreeTestShared`) to stub `BTAPIClient` in unit tests.
 - Use `OHHTTPStubs` for HTTP-level stubbing.
-- Use `XCTestExpectation` for async callback tests; prefer `async`/`await` in new tests.
 - Test both the happy path and error conditions.
 - Verify analytics events are sent using `MockAPIClient.postedAnalyticsEvents`.
 

@@ -67,6 +67,8 @@ To run the tests:
     * `xcodebuild test -workspace Braintree.xcworkspace -scheme UnitTests -destination 'platform=iOS Simulator,name=iPhone 14'`
     * **OR** via the Xcode UI by selecting the `UnitTests` scheme + `⌘U`
 
+Unit tests use Swift Testing, and XCTest is being phased out. See the [testing guidelines](STYLE_GUIDE.md#testing).
+
 _Note:_ Running the `UI` and `IntegrationTests` schemes follows the same steps as above, just replacing the `UnitTests` scheme name in step 3.
 
 ## Releasing
