@@ -141,7 +141,7 @@ struct EditFIRow: View {
             }
 
             if isEditable {
-                editable(label: email) { pill }
+                editable(label: emailAccessibilityLabel(email)) { pill }
             } else {
                 pill
             }
@@ -162,6 +162,11 @@ struct EditFIRow: View {
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Change payment method")
+    }
+
+    /// Names PayPal when the brand mark is hidden, like `fiAccessibilityLabel`. Internal for testing.
+    func emailAccessibilityLabel(_ email: String) -> String {
+        showsBrandMark ? email : "PayPal, \(email)"
     }
 
     /// Names PayPal when the brand mark is hidden, and never reads an empty label. Internal for testing.

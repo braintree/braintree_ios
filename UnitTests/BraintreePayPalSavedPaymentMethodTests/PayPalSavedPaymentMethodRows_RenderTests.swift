@@ -104,6 +104,19 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
         XCTAssertEqual(row.fiAccessibilityLabel(for: fi), "PayPal, Visa, ending in 1 2 3 4")
     }
 
+    /// An editable email gets the same "PayPal, " prefix as a card when the brand mark is hidden.
+    func testEmailAccessibilityLabel_namesPayPalOnlyWhenTheBrandMarkIsHidden() {
+        let email = "buyer@example.com"
+        let content = EditFIRow.Content.displayOnly(email: email, isEditable: true)
+        let hiddenBrand = PayPalSavedPaymentMethodViewStyle(showPayPalLogo: false, showPayPalLabel: false)
+
+        XCTAssertEqual(row(content).emailAccessibilityLabel(email), email)
+        XCTAssertEqual(
+            EditFIRow(content: content, style: hiddenBrand, onEdit: {}).emailAccessibilityLabel(email),
+            "PayPal, buyer@example.com"
+        )
+    }
+
     // MARK: - Credit messaging
 
     private func creditRow(learnMoreText: String? = "Learn more", linkColor: UIColor? = nil) -> CreditMessagingRow {
