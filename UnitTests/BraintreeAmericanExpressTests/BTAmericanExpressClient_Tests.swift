@@ -67,13 +67,11 @@ struct BTAmericanExpressClient_Tests {
     func getRewardsBalance_sendsAnalyticsEventOnNilAPIResponse() async {
         mockAPIClient.cannedResponseBody = nil
 
-        let error = await #expect(throws: NSError.self) {
+        let error = await #expect(throws: BTAmericanExpressError.noRewardsData) {
             try await amexClient.getRewardsBalance(forNonce: "fake-nonce", currencyISOCode: "USD")
         }
 
-        #expect(error?.code == BTAmericanExpressError.noRewardsData.errorCode)
         #expect(error?.localizedDescription == "No American Express Rewards data was returned. Please contact support.")
-        #expect(error?.domain == BTAmericanExpressError.errorDomain)
         #expect(mockAPIClient.postedAnalyticsEvents.suffix(2) == ["amex:rewards-balance:started", "amex:rewards-balance:failed"])
     }
 
@@ -82,18 +80,21 @@ struct BTAmericanExpressClient_Tests {
         // Intentionally not injecting the mock: an invalid authorization string must fail before any request.
         let badAuthClient = BTAmericanExpressClient(authorization: "badAuth")
 
-        let error = await #expect(throws: NSError.self) {
+        let error = await #expect(throws: BTAPIClientError.invalidAuthorization("badAuth")) {
             try await badAuthClient.getRewardsBalance(forNonce: "", currencyISOCode: "")
         }
 
-        #expect(error?.code == BTAPIClientError.invalidAuthorization("").errorCode)
         #expect(error?.localizedDescription == "Invalid authorization provided: badAuth. See https://developer.paypal.com/braintree/docs/guides/client-sdk/setup/ios/v6#initialization for more info.")
-        #expect(error?.domain == BTAPIClientError.errorDomain)
     }
 
-    @Test("getRewardsBalance completion is invoked on the main thread on success")
-    func getRewardsBalance_completionInvokedOnMainThread_onSuccess() async {
-        mockAPIClient.cannedResponseBody = BTJSON(value: Self.successResponse)
+    @Test("getRewardsBalance completion is invoked on the main thread", arguments: CompletionOutcome.allCases)
+    func getRewardsBalance_completionInvokedOnMainThread(outcome: CompletionOutcome) async {
+        switch outcome {
+        case .success:
+            mockAPIClient.cannedResponseBody = BTJSON(value: Self.successResponse)
+        case .failure:
+            mockAPIClient.cannedResponseError = NSError(domain: "com.example.error", code: 1, userInfo: nil)
+        }
 
         // A continuation replaces XCTestExpectation for callback APIs.
         let isMainThread = await withCheckedContinuation { continuation in
@@ -105,16 +106,8 @@ struct BTAmericanExpressClient_Tests {
         #expect(isMainThread)
     }
 
-    @Test("getRewardsBalance completion is invoked on the main thread on failure")
-    func getRewardsBalance_completionInvokedOnMainThread_onFailure() async {
-        mockAPIClient.cannedResponseError = NSError(domain: "com.example.error", code: 1, userInfo: nil)
-
-        let isMainThread = await withCheckedContinuation { continuation in
-            amexClient.getRewardsBalance(forNonce: "fake-nonce", currencyISOCode: "USD") { _, _ in
-                continuation.resume(returning: Thread.isMainThread)
-            }
-        }
-
-        #expect(isMainThread)
+    enum CompletionOutcome: CaseIterable {
+        case success
+        case failure
     }
 }

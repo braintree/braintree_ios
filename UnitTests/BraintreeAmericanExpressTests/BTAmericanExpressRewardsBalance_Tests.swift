@@ -1,4 +1,5 @@
 import Testing
+import Foundation
 import BraintreeCore
 @testable import BraintreeAmericanExpress
 
@@ -6,7 +7,7 @@ import BraintreeCore
 struct BTAmericanExpressRewardsBalance_Tests {
 
     @Test("init(json:) parses a success response")
-    func initWithJSON_parsesSuccessJSON() throws {
+    func initWithJSON_parsesSuccessJSON() {
         let jsonString =
             """
             {
@@ -19,7 +20,7 @@ struct BTAmericanExpressRewardsBalance_Tests {
             }
             """
 
-        let data = try #require(jsonString.data(using: .utf8))
+        let data = Data(jsonString.utf8)
         let rewardsBalance = BTAmericanExpressRewardsBalance(json: BTJSON(data: data))
 
         #expect(rewardsBalance.conversionRate == "0.0070")
@@ -33,7 +34,7 @@ struct BTAmericanExpressRewardsBalance_Tests {
     }
 
     @Test("init(json:) parses an error response")
-    func initWithJSON_parsesErrorJSON() throws {
+    func initWithJSON_parsesErrorJSON() {
         let jsonString =
             """
             {
@@ -44,7 +45,7 @@ struct BTAmericanExpressRewardsBalance_Tests {
             }
             """
 
-        let data = try #require(jsonString.data(using: .utf8))
+        let data = Data(jsonString.utf8)
         let rewardsBalance = BTAmericanExpressRewardsBalance(json: BTJSON(data: data))
 
         #expect(rewardsBalance.errorCode == "abv6178")
