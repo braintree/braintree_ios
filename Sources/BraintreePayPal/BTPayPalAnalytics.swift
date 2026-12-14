@@ -33,6 +33,8 @@ enum BTPayPalAnalytics {
     static let appSwitchStarted = "paypal:tokenize:app-switch:started"
     static let appSwitchSucceeded = "paypal:tokenize:app-switch:succeeded"
     static let appSwitchFailed = "paypal:tokenize:app-switch:failed"
+    /// Sent when the merchant app becomes active again during an App Switch, with or without a return URL
+    static let appSwitchHostDidBecomeActive = "paypal:tokenize:app-switch:host-did-become-active"
 
     // MARK: - Web authentication session fallback events
 

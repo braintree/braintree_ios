@@ -1500,6 +1500,23 @@ class BTPayPalClient_Tests: XCTestCase {
         XCTAssertEqual(lastPostParameters["merchant_app_return_url"] as? String, "https://www.paypal.com/braintreeAppSwitchPayPal")
     }
 
+    func testApplicationDidBecomeActive_whenAppSwitchInProgress_sendsHostDidBecomeActiveAndResetsHasOpenedURL() {
+        payPalClient.hasOpenedURL = true
+
+        payPalClient.applicationDidBecomeActive(notification: Notification(name: UIApplication.didBecomeActiveNotification))
+
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.appSwitchHostDidBecomeActive))
+        XCTAssertFalse(payPalClient.hasOpenedURL)
+    }
+
+    func testApplicationDidBecomeActive_whenNoAppSwitchInProgress_doesNotSendHostDidBecomeActive() {
+        payPalClient.hasOpenedURL = false
+
+        payPalClient.applicationDidBecomeActive(notification: Notification(name: UIApplication.didBecomeActiveNotification))
+
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.appSwitchHostDidBecomeActive))
+    }
+
     func testInvokedOpenURLSuccessfully_whenSuccess_sendsAppSwitchSucceededWithAppSwitchURL() {
         let eventName = BTPayPalAnalytics.appSwitchSucceeded
         let fakeURL = URL(string: "some-url")!

@@ -333,7 +333,25 @@ enum PayPalAppSwitchResult {
     
     @objc func applicationDidBecomeActive(notification: Notification) {
         webSessionReturned = true
-        
+
+        /// Only report when the merchant app becomes active while an App Switch is in progress,
+        /// so we can tell in analytics when the customer came back to the merchant app
+        if hasOpenedURL {
+            apiClient.sendAnalyticsEvent(
+                BTPayPalAnalytics.appSwitchHostDidBecomeActive,
+                applicationState: UIApplication.shared.applicationStateString,
+                contextID: contextID,
+                contextType: contextType,
+                didEnablePayPalAppSwitch: payPalRequest?.enablePayPalAppSwitch,
+                didPayPalServerAttemptAppSwitch: didPayPalServerAttemptAppSwitch,
+                fundingSource: fundingSource?.rawValue,
+                isVaultRequest: isVaultRequest,
+                recurringBillingPlanType: recurringBillingPlanType,
+                shopperSessionID: payPalRequest?.shopperSessionID,
+                shouldRequestBillingAgreement: shouldRequestBillingAgreement
+            )
+        }
+
         /// reset the `hasOpenedURL` flag to allow for future app switch attempts
         /// in cases where the customer abandons the flow without a return URL or failure
         /// returned to the SDK then reopens the merchant app and attempts the PayPal flow again

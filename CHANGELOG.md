@@ -4,6 +4,7 @@
 * BraintreePayPal
     * PayPal App Switch no longer uses `canOpenURL` to check whether the PayPal app is installed before requesting App Switch
     * App Switch is now attempted with `UIApplication.open` using the `universalLinksOnly` option; if the universal link does not open the PayPal app, the flow falls back to `ASWebAuthenticationSession` (instead of the default browser)
+    * Send `paypal:tokenize:app-switch:host-did-become-active` when the merchant app becomes active again during an App Switch
 * BraintreeCore
     * The SDK no longer checks whether the PayPal app is installed; `paypal_installed` is no longer sent to PayPal's analytics service (FPTI). Use the `paypal:tokenize:app-switch:succeeded` and `paypal:tokenize:app-switch:failed` events instead, which report whether the PayPal app actually opened
     * `paypal` is no longer required in `LSApplicationQueriesSchemes`, unless you call the deprecated `isPayPalAppInstalled()`
