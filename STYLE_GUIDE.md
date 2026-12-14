@@ -322,3 +322,109 @@ func sendMyStuff() -> [String] {
     [self.myString]
 }
 ```
+
+## Testing
+
+Unit tests are written with [Swift Testing](https://developer.apple.com/documentation/testing). We are migrating the SDK's unit tests off XCTest and plan to remove it. Don't write new XCTest unit tests. Existing XCTest tests still run alongside Swift Testing in the same test targets until they are converted, so convert a file when you make significant changes to it. The Demo `UI Tests` target stays on XCTest because Swift Testing doesn't support `XCUIApplication`.
+
+### Suites and Naming
+
+- Use one `@Suite` struct per type under test, in a file that mirrors the source file: `BTCardClient.swift` → `BTCardClient_Tests.swift`.
+- Name the struct after the file and add a readable `@Suite` display name. Don't subclass `XCTestCase`.
+- Name test functions `<method>_<condition>_<expectedResult>` (without a `test` prefix) and add a short display name.
+- Don't add `@available` or `@MainActor` to a suite unless the code under test needs it.
+
+**Preferred**:
+```swift
+@Suite("BTAmericanExpressClient")
+struct BTAmericanExpressClient_Tests {
+
+    @Test("getRewardsBalance formats the GET request")
+    func getRewardsBalance_formatsGETRequest() async throws { }
+}
+```
+
+**Not Preferred**:
+```swift
+class BTAmericanExpressClient_Tests: XCTestCase {
+
+    func testGetRewardsBalance_formatsGETRequest() async { }
+}
+```
+
+### Setup
+
+Swift Testing creates a new instance of the suite for every test. Use `init()` instead of `setUp()` and store dependencies as `let` properties, so tests never share state.
+
+```swift
+struct BTAmericanExpressClient_Tests {
+
+    let mockAPIClient = MockAPIClient(authorization: "development_client_key")
+    let amexClient: BTAmericanExpressClient
+
+    init() {
+        amexClient = BTAmericanExpressClient(authorization: "development_tokenization_key")
+        amexClient.apiClient = mockAPIClient
+    }
+}
+```
+
+### Assertions
+
+- Use `#expect(a == b)` for assertions. A failed `#expect` records an issue and the test keeps running.
+- Use `try #require(...)` when the rest of the test can't continue, such as unwrapping an optional. It replaces `guard ... else { XCTFail(); return }`.
+- Don't use `XCTAssert*` in Swift Testing suites.
+
+```swift
+let lastGETParameters = try #require(mockAPIClient.lastGETParameters)
+#expect(lastGETParameters["currencyIsoCode"] as? String == "fake-code")
+```
+
+### Errors
+
+Use `#expect(throws:)` instead of `do`/`catch` with `XCTFail("Expected error")`. It returns the thrown error so you can assert on its details.
+
+```swift
+let error = await #expect(throws: NSError.self) {
+    try await amexClient.getRewardsBalance(forNonce: "fake-nonce", currencyISOCode: "USD")
+}
+#expect(error?.code == 100)
+```
+
+### Async Code
+
+Prefer `async`/`await` tests. When you must test a completion-handler API, don't use `XCTestExpectation`:
+
+- Use `withCheckedContinuation` (or `withCheckedThrowingContinuation`) to turn a callback into a value, then assert on it.
+- Use `confirmation` only to check that an event fires a number of times, and only when it fires before the closure returns.
+
+```swift
+let isMainThread = await withCheckedContinuation { continuation in
+    amexClient.getRewardsBalance(forNonce: "fake-nonce", currencyISOCode: "USD") { _, _ in
+        continuation.resume(returning: Thread.isMainThread)
+    }
+}
+#expect(isMainThread)
+```
+
+### Parameterized Tests
+
+When several tests differ only by their inputs, use `@Test(arguments:)` instead of copying the test or looping inside it. Each argument runs and reports as its own test case.
+
+```swift
+@Test("currency codes are sent in the request", arguments: ["USD", "EUR", "GBP"])
+func getRewardsBalance_sendsCurrencyCode(currencyCode: String) async {
+    _ = try? await amexClient.getRewardsBalance(forNonce: "fake-nonce", currencyISOCode: currencyCode)
+    #expect(mockAPIClient.lastGETParameters?["currencyIsoCode"] as? String == currencyCode)
+}
+```
+
+### Mocks and Stubs
+
+- `MockAPIClient` (from `BraintreeTestShared`) works unchanged. Create it in the suite's `init()`.
+- Verify analytics events with `MockAPIClient.postedAnalyticsEvents`. Compare the last events in one assertion, e.g. `#expect(mockAPIClient.postedAnalyticsEvents.suffix(2) == ["...:started", "...:succeeded"])`.
+- Guidance for `OHHTTPStubs` is still to be decided and will be added when a module that uses it is converted.
+
+### Testing Happy and Error Paths
+
+Test both the success path and the error conditions for every public method.
