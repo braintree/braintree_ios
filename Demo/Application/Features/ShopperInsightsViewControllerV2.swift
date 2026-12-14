@@ -162,7 +162,6 @@ class ShopperInsightsViewControllerV2: PaymentButtonBaseViewController {
             let request = BTCustomerSessionRequest(
                 hashedEmail: sha256Hash(emailView.textField.text ?? ""),
                 hashedPhoneNumber: sha256Hash(nationalNumberView.textField.text ?? ""),
-                payPalAppInstalled: nil,
                 venmoAppInstalled: shopperInsightsClient.isVenmoAppInstalled(),
                 purchaseUnits: [
                     BTPurchaseUnit(amount: "42.00", currencyCode: "USD")
@@ -190,7 +189,6 @@ class ShopperInsightsViewControllerV2: PaymentButtonBaseViewController {
         let request = BTCustomerSessionRequest(
             hashedEmail: sha256Hash(emailView.textField.text ?? ""),
             hashedPhoneNumber: sha256Hash(nationalNumberView.textField.text ?? ""),
-            payPalAppInstalled: nil,
             venmoAppInstalled: shopperInsightsClient.isVenmoAppInstalled(),
             purchaseUnits: [
                 BTPurchaseUnit(amount: "42.00", currencyCode: "USD")
@@ -223,7 +221,6 @@ class ShopperInsightsViewControllerV2: PaymentButtonBaseViewController {
         let request = BTCustomerSessionRequest(
             hashedEmail: sha256Hash(emailView.textField.text ?? ""),
             hashedPhoneNumber: sha256Hash(nationalNumberView.textField.text ?? ""),
-            payPalAppInstalled: nil,
             venmoAppInstalled: shopperInsightsClient.isVenmoAppInstalled(),
             purchaseUnits: [
                 BTPurchaseUnit(amount: "42.00", currencyCode: "USD")

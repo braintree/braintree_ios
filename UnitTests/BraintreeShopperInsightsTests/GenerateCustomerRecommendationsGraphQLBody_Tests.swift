@@ -68,7 +68,6 @@ class GenerateCustomerRecommendationsGraphQLBody_Tests: XCTestCase {
         let request = BTCustomerSessionRequest(
             hashedEmail: nil,
             hashedPhoneNumber: nil,
-            payPalAppInstalled: nil,
             venmoAppInstalled: nil,
             purchaseUnits: nil,
             payPalCampaigns: []
@@ -97,7 +96,6 @@ class GenerateCustomerRecommendationsGraphQLBody_Tests: XCTestCase {
         let request = BTCustomerSessionRequest(
             hashedEmail: nil,
             hashedPhoneNumber: nil,
-            payPalAppInstalled: nil,
             venmoAppInstalled: nil,
             purchaseUnits: []
         )
