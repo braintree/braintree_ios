@@ -11,6 +11,15 @@ enum PayPalRedirectType: Equatable {
     case payPalApp(url: URL)
 }
 
+extension PayPalRedirectType {
+
+    /// True if the gateway returned a PayPal App Switch URL
+    var isPayPalApp: Bool {
+        if case .payPalApp = self { return true }
+        return false
+    }
+}
+
 /// Parses response body from `/v1/paypal_hermes/*` POST requests to determine the `PayPalRedirectType`
 struct BTPayPalApprovalURLParser {
     

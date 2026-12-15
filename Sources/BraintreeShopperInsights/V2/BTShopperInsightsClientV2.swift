@@ -100,7 +100,9 @@ public class BTShopperInsightsClientV2 {
     }
     
     /// Indicates whether the PayPal App is installed.
-    /// - Warning: This method is currently in beta and may change or be removed in future releases.
+    /// Requires `paypal` in your app's `LSApplicationQueriesSchemes`.
+    /// - Warning: Deprecated. This method is no longer needed and will be removed in the next major version.
+    @available(*, deprecated, message: "This method is no longer needed and will be removed in the next major version.")
     public func isPayPalAppInstalled() -> Bool {
         application.isPayPalAppInstalled()
     }

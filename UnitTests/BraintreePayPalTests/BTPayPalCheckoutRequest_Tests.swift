@@ -508,7 +508,7 @@ class BTPayPalCheckoutRequest_Tests: XCTestCase {
     func testParametersWithConfiguration_setsAppSwitchParameters_WithoutUserAuthenticationEmail() {
         let request = BTPayPalCheckoutRequest(amount: "1", enablePayPalAppSwitch: true)
         
-        guard let parameters = try? request.encodedPostBodyWith(configuration: configuration, isPayPalAppInstalled: true, universalLink:  URL(string: "some-url")!)
+        guard let parameters = try? request.encodedPostBodyWith(configuration: configuration, universalLink:  URL(string: "some-url")!)
             .toDictionary() else {
                 XCTFail()
                 return
@@ -560,7 +560,6 @@ class BTPayPalCheckoutRequest_Tests: XCTestCase {
         
         guard let parameters = try? request.encodedPostBodyWith(
             configuration: configuration,
-            isPayPalAppInstalled: true,
             universalLink: URL(string: "https://example.com")!,
             fallbackURLScheme: "myapp"
         ).toDictionary() else {
@@ -578,7 +577,6 @@ class BTPayPalCheckoutRequest_Tests: XCTestCase {
         
         guard let parameters = try? request.encodedPostBodyWith(
             configuration: configuration,
-            isPayPalAppInstalled: true,
             universalLink: URL(string: "https://example.com")!,
             fallbackURLScheme: nil
         ).toDictionary() else {
@@ -596,7 +594,6 @@ class BTPayPalCheckoutRequest_Tests: XCTestCase {
         
         guard let parameters = try? request.encodedPostBodyWith(
             configuration: configuration,
-            isPayPalAppInstalled: true,
             universalLink: URL(string: "https://example.com")!,
             fallbackURLScheme: "myapp"
         ).toDictionary() else {

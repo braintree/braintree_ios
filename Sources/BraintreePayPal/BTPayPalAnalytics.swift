@@ -33,10 +33,13 @@ enum BTPayPalAnalytics {
     static let appSwitchStarted = "paypal:tokenize:app-switch:started"
     static let appSwitchSucceeded = "paypal:tokenize:app-switch:succeeded"
     static let appSwitchFailed = "paypal:tokenize:app-switch:failed"
-    
-    // MARK: - Default browser events
-    
-    static let defaultBrowserStarted = "paypal:tokenize:default-browser-switch:started"
-    static let defaultBrowserSucceeded = "paypal:tokenize:default-browser-switch:succeeded"
-    static let defaultBrowserFailed = "paypal:tokenize:default-browser-switch:failed"
+    /// Sent when the merchant app becomes active again during an App Switch, with or without a return URL
+    static let appSwitchHostDidBecomeActive = "paypal:tokenize:app-switch:host-did-become-active"
+
+    // MARK: - Web authentication session fallback events
+
+    /// Sent when the App Switch universal link did not open the PayPal app and the flow falls back to `ASWebAuthenticationSession`
+    static let webAuthenticationSessionStarted = "paypal:tokenize:web-authentication-session-switch:started"
+    static let webAuthenticationSessionSucceeded = "paypal:tokenize:web-authentication-session-switch:succeeded"
+    static let webAuthenticationSessionFailed = "paypal:tokenize:web-authentication-session-switch:failed"
 }

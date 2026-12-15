@@ -93,7 +93,7 @@ final class FPTIBatchData_Tests: XCTestCase {
         XCTAssertEqual(batchParams["session_id"] as? String, "fake-session")
         XCTAssertEqual(batchParams["space_key"] as? String, "SKDUYK")
         XCTAssertEqual(batchParams["tokenization_key"] as! String, "fake-auth")
-        XCTAssertEqual(batchParams["paypal_installed"] as! Bool, false)
+        XCTAssertNil(batchParams["paypal_installed"])
         XCTAssertEqual(batchParams["venmo_installed"] as! Bool, false)
 
         // Verify event-level parameters

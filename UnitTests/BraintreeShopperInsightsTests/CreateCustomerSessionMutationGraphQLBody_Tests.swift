@@ -60,7 +60,6 @@ class CreateCustomerSessionMutationGraphQLBody_Tests: XCTestCase {
         let request = BTCustomerSessionRequest(
             hashedEmail: nil,
             hashedPhoneNumber: nil,
-            payPalAppInstalled: nil,
             venmoAppInstalled: nil,
             purchaseUnits: nil,
             payPalCampaigns: [ShopperInsightsCampaign(id: "campaign-123-id")]
@@ -89,7 +88,6 @@ class CreateCustomerSessionMutationGraphQLBody_Tests: XCTestCase {
         let request = BTCustomerSessionRequest(
             hashedEmail: nil,
             hashedPhoneNumber: nil,
-            payPalAppInstalled: nil,
             venmoAppInstalled: nil,
             purchaseUnits: [],
             payPalCampaigns: []

@@ -1138,7 +1138,7 @@ class BTPayPalClient_Tests: XCTestCase {
         waitForExpectations(timeout: 1)
     }
 
-    func testTokenizeVaultAccount_whenOpenURLReturnsFalse_returnsError() {
+    func testTokenizeVaultAccount_whenOpenURLReturnsFalse_doesNotReturnAppSwitchFailedError() {
         let fakeApplication = FakeApplication()
         fakeApplication.cannedOpenURLSuccess = false
         payPalClient.application = fakeApplication
@@ -1154,15 +1154,17 @@ class BTPayPalClient_Tests: XCTestCase {
             ]
         ])
 
+        let expectation = expectation(description: "completion block called")
+
         payPalClient.tokenize(vaultRequest) { nonce, error in
             XCTAssertNil(nonce)
 
-            if let error = error as NSError? {
-                XCTAssertEqual(error.code, 11)
-                XCTAssertEqual(error.localizedDescription, "UIApplication failed to perform app switch to PayPal.")
-                XCTAssertEqual(error.domain, "com.braintreepayments.BTPayPalErrorDomain")
-            }
+            guard let error = error as NSError? else { XCTFail(); return }
+            XCTAssertNotEqual(error.code, BTPayPalError.appSwitchFailed.errorCode)
+            expectation.fulfill()
         }
+
+        waitForExpectations(timeout: 1)
     }
     
     @MainActor
@@ -1433,9 +1435,8 @@ class BTPayPalClient_Tests: XCTestCase {
         waitForExpectations(timeout: 1)
     }
 
-    func testIsiOSAppSwitchAvailable_whenApplicationCanOpenPayPalInAppURL_returnsTrueAndSendsAnalytics() {
+    func testTokenize_whenPayPalAppSwitchEnabled_sendsAppSwitchParameters() {
         let fakeApplication = FakeApplication()
-        fakeApplication.cannedCanOpenURL = true
         payPalClient.application = fakeApplication
 
         let vaultRequest = BTPayPalVaultRequest(
@@ -1466,7 +1467,7 @@ class BTPayPalClient_Tests: XCTestCase {
         XCTAssertEqual(lastPostParameters["merchant_app_return_url"] as? String, "https://www.paypal.com/braintreeAppSwitchPayPal")
     }
 
-    func testIsiOSAppSwitchAvailable_whenApplicationCantOpenPayPalInAppURL_returnsFalseAndSendsAnalytics() {
+    func testTokenize_whenCanOpenURLReturnsFalse_stillSendsAppSwitchParameters() {
         let fakeApplication = FakeApplication()
         fakeApplication.cannedCanOpenURL = false
         payPalClient.application = fakeApplication
@@ -1493,16 +1494,33 @@ class BTPayPalClient_Tests: XCTestCase {
         XCTAssertEqual("v1/paypal_hermes/setup_billing_agreement", mockAPIClient.lastPOSTPath)
         guard let lastPostParameters = mockAPIClient.lastPOSTParameters else { XCTFail(); return }
 
-        XCTAssertNil(lastPostParameters["launch_paypal_app"] as? Bool)
-        XCTAssertNil(lastPostParameters["os_version"] as? String)
-        XCTAssertNil(lastPostParameters["os_type"] as? String)
-        XCTAssertNil(lastPostParameters["merchant_app_return_url"] as? String)
+        XCTAssertEqual(lastPostParameters["launch_paypal_app"] as? Bool, true)
+        XCTAssertTrue((lastPostParameters["os_version"] as! String).matches("\\d+\\.\\d+"))
+        XCTAssertTrue((lastPostParameters["os_type"] as! String).matches("iOS|iPadOS"))
+        XCTAssertEqual(lastPostParameters["merchant_app_return_url"] as? String, "https://www.paypal.com/braintreeAppSwitchPayPal")
+    }
+
+    func testApplicationDidBecomeActive_whenAppSwitchInProgress_sendsHostDidBecomeActiveAndResetsHasOpenedURL() {
+        payPalClient.hasOpenedURL = true
+
+        payPalClient.applicationDidBecomeActive(notification: Notification(name: UIApplication.didBecomeActiveNotification))
+
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.appSwitchHostDidBecomeActive))
+        XCTAssertFalse(payPalClient.hasOpenedURL)
+    }
+
+    func testApplicationDidBecomeActive_whenNoAppSwitchInProgress_doesNotSendHostDidBecomeActive() {
+        payPalClient.hasOpenedURL = false
+
+        payPalClient.applicationDidBecomeActive(notification: Notification(name: UIApplication.didBecomeActiveNotification))
+
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.appSwitchHostDidBecomeActive))
     }
 
     func testInvokedOpenURLSuccessfully_whenSuccess_sendsAppSwitchSucceededWithAppSwitchURL() {
         let eventName = BTPayPalAnalytics.appSwitchSucceeded
         let fakeURL = URL(string: "some-url")!
-        payPalClient.invokedOpenURLSuccessfully(true, url: fakeURL) { _, _ in }
+        payPalClient.invokedOpenURLSuccessfully(true, url: fakeURL) { _ in }
 
         XCTAssertEqual(mockAPIClient.postedAnalyticsEvents.last!, eventName)
         XCTAssertEqual(mockAPIClient.postedAppSwitchURL[eventName], fakeURL.absoluteString)
@@ -1511,12 +1529,43 @@ class BTPayPalClient_Tests: XCTestCase {
     func testInvokedOpenURLSuccessfully_whenFailure_sendsAppSwitchFailedWithAppSwitchURL() {
         let eventName = BTPayPalAnalytics.appSwitchFailed
         let fakeURL = URL(string: "some-url")!
-        payPalClient.invokedOpenURLSuccessfully(false, url: fakeURL) { _, _ in }
+        payPalClient.invokedOpenURLSuccessfully(false, url: fakeURL) { _ in }
 
         XCTAssertEqual(mockAPIClient.postedAnalyticsEvents.first!, eventName)
         XCTAssertEqual(mockAPIClient.postedAppSwitchURL[eventName], fakeURL.absoluteString)
     }
     
+    func testInvokedOpenURLSuccessfully_whenFailure_returnsNotOpenedWithRedirectURLAndResetsHasOpenedURL() {
+        let fakeURL = URL(string: "https://www.some-url.com/some-path?ba_token=value1")!
+        payPalClient.hasOpenedURL = true
+
+        var receivedResult: Result<PayPalAppSwitchResult, Error>?
+        payPalClient.invokedOpenURLSuccessfully(false, url: fakeURL) { result in
+            receivedResult = result
+        }
+
+        guard case .success(.notOpened(let redirectURL)) = receivedResult else {
+            XCTFail("Expected .notOpened result")
+            return
+        }
+        XCTAssertEqual(redirectURL, fakeURL)
+        XCTAssertFalse(payPalClient.hasOpenedURL)
+        XCTAssertNil(BTPayPalClient.payPalClient)
+    }
+
+    func testInvokedOpenURLSuccessfully_whenSuccess_registersForAppSwitchReturnWithoutCompleting() {
+        let fakeURL = URL(string: "https://www.some-url.com/some-path?ba_token=value1")!
+        BTPayPalClient.payPalClient = nil
+
+        var didComplete = false
+        payPalClient.invokedOpenURLSuccessfully(true, url: fakeURL) { _ in
+            didComplete = true
+        }
+
+        XCTAssertFalse(didComplete)
+        XCTAssertTrue(BTPayPalClient.payPalClient === payPalClient)
+    }
+
     func testTokenize_calledMultipleTimes_onlyCallsOpenOnce() {
         let fakeApplication = FakeApplication()
         payPalClient.application = fakeApplication
@@ -1576,7 +1625,7 @@ class BTPayPalClient_Tests: XCTestCase {
         XCTAssertEqual(fakeApplication.lastOpenOptions?[.universalLinksOnly] as? NSNumber, true as NSNumber)
     }
     
-    func testTokenize_whenAppSwitchFails_opensInDefaultBrowserWithAnalytics() {
+    func testTokenize_whenAppSwitchFails_fallsBackToWebAuthenticationSessionWithAnalytics() {
         let fakeApplication = FakeApplication()
         fakeApplication.cannedOpenURLSuccess = false
         payPalClient.application = fakeApplication
@@ -1589,7 +1638,7 @@ class BTPayPalClient_Tests: XCTestCase {
 
         let vaultRequest = BTPayPalVaultRequest(enablePayPalAppSwitch: true)
 
-        let expectation = expectation(description: "Tokenize started")
+        let expectation = expectation(description: "Tokenize completed")
 
         payPalClient.tokenize(vaultRequest) { _, _ in
             expectation.fulfill()
@@ -1597,17 +1646,39 @@ class BTPayPalClient_Tests: XCTestCase {
 
         wait(for: [expectation], timeout: 1)
 
-        XCTAssertTrue(fakeApplication.openURLWasCalled)
-        XCTAssertEqual(fakeApplication.openCallCount, 2)
+        XCTAssertEqual(fakeApplication.openCallCount, 1)
+        XCTAssertEqual(fakeApplication.lastOpenOptions?[.universalLinksOnly] as? NSNumber, true as NSNumber)
+
+        XCTAssertEqual(payPalClient.approvalURL?.host, "www.some-url.com")
+        XCTAssertEqual(payPalClient.approvalURL?.path, "/some-path")
+        XCTAssertFalse(payPalClient.hasOpenedURL)
 
         XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.appSwitchFailed))
-        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.defaultBrowserStarted))
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.webAuthenticationSessionStarted))
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.browserPresentationStarted))
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.browserPresentationSucceeded))
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.webAuthenticationSessionSucceeded))
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.webAuthenticationSessionFailed))
+
+        let events = mockAPIClient.postedAnalyticsEvents
+        guard
+            let appSwitchFailedIndex = events.firstIndex(of: BTPayPalAnalytics.appSwitchFailed),
+            let webSessionStartedIndex = events.firstIndex(of: BTPayPalAnalytics.webAuthenticationSessionStarted),
+            let browserPresentationStartedIndex = events.firstIndex(of: BTPayPalAnalytics.browserPresentationStarted)
+        else { XCTFail(); return }
+        XCTAssertLessThan(appSwitchFailedIndex, webSessionStartedIndex)
+        XCTAssertLessThan(webSessionStartedIndex, browserPresentationStartedIndex)
+        XCTAssertEqual(
+            mockAPIClient.postedAppSwitchURL[BTPayPalAnalytics.webAuthenticationSessionStarted],
+            payPalClient.approvalURL?.absoluteString
+        )
     }
-    
-    func testTokenize_whenDefaultBrowserSwitchSucceeds_sendsDefaultBrowserSucceededAnalytics() {
+
+    func testTokenize_whenAppSwitchFails_doesNotRegisterForAppSwitchReturn() {
         let fakeApplication = FakeApplication()
-        fakeApplication.cannedOpenURLSuccessPerCall = [.universalLinksOnly: false, .none: true]
+        fakeApplication.cannedOpenURLSuccess = false
         payPalClient.application = fakeApplication
+        BTPayPalClient.payPalClient = nil
 
         mockAPIClient.cannedResponseBody = BTJSON(value: [
             "agreementSetup": [
@@ -1617,24 +1688,25 @@ class BTPayPalClient_Tests: XCTestCase {
 
         let vaultRequest = BTPayPalVaultRequest(enablePayPalAppSwitch: true)
 
-        let expectation = expectation(description: "tokenize started")
-        expectation.isInverted = true
+        let expectation = expectation(description: "Tokenize completed")
 
         payPalClient.tokenize(vaultRequest) { _, _ in
             expectation.fulfill()
         }
 
-        waitForExpectations(timeout: 1)
+        wait(for: [expectation], timeout: 1)
 
-        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.appSwitchFailed))
-        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.defaultBrowserStarted))
-        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.defaultBrowserSucceeded))
+        XCTAssertNil(BTPayPalClient.payPalClient)
     }
-    
-    func testTokenize_whenDefaultBrowserSwitchFails_sendsDefaultBrowserFailedAnalytics() {
+
+    func testTokenize_whenAppSwitchFailsAndWebSessionReturnsCancelURL_returnsCanceledError() {
         let fakeApplication = FakeApplication()
         fakeApplication.cannedOpenURLSuccess = false
         payPalClient.application = fakeApplication
+
+        mockWebAuthenticationSession.cannedResponseURL = URL(
+            string: "sdk.ios.braintree://onetouch/v1/cancel?ba_token=value1"
+        )
 
         mockAPIClient.cannedResponseBody = BTJSON(value: [
             "agreementSetup": [
@@ -1643,22 +1715,73 @@ class BTPayPalClient_Tests: XCTestCase {
         ])
 
         let vaultRequest = BTPayPalVaultRequest(enablePayPalAppSwitch: true)
-        
-        let expectation = expectation(description: "completion block called")
+
+        let expectation = expectation(description: "Tokenize completed")
+
         payPalClient.tokenize(vaultRequest) { nonce, error in
             XCTAssertNil(nonce)
-            XCTAssertNotNil(error)
+
+            guard let error = error as NSError? else { XCTFail(); return }
+            XCTAssertEqual(error.domain, BTPayPalError.errorDomain)
+            XCTAssertEqual(error.code, BTPayPalError.canceled.errorCode)
             expectation.fulfill()
         }
-        
-        waitForExpectations(timeout: 1)
-        
+
+        wait(for: [expectation], timeout: 1)
+
         XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.appSwitchFailed))
-        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.defaultBrowserStarted))
-        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.defaultBrowserFailed))
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.browserLoginCanceled))
     }
-    
-    func testTokenizeCheckout_whenAppSwitchFails_opensInDefaultBrowserWithAnalytics() {
+
+    func testTokenize_whenAppSwitchFailsAndWebSessionNotPresented_sendsWebAuthenticationSessionFailed() {
+        let fakeApplication = FakeApplication()
+        fakeApplication.cannedOpenURLSuccess = false
+        payPalClient.application = fakeApplication
+        mockWebAuthenticationSession.cannedSessionDidDisplay = false
+
+        mockAPIClient.cannedResponseBody = BTJSON(value: [
+            "agreementSetup": [
+                "paypalAppApprovalUrl": "https://www.some-url.com/some-path?ba_token=value1"
+            ]
+        ])
+
+        let vaultRequest = BTPayPalVaultRequest(enablePayPalAppSwitch: true)
+
+        let expectation = expectation(description: "Tokenize completed")
+
+        payPalClient.tokenize(vaultRequest) { _, _ in
+            expectation.fulfill()
+        }
+
+        wait(for: [expectation], timeout: 1)
+
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.webAuthenticationSessionStarted))
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.webAuthenticationSessionFailed))
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.webAuthenticationSessionSucceeded))
+    }
+
+    func testTokenize_whenServerReturnsWebBrowserURL_doesNotSendWebAuthenticationSessionEvents() {
+        mockAPIClient.cannedResponseBody = BTJSON(value: [
+            "paymentResource": ["redirectUrl": "https://www.some-url.com/some-path?token=value1"]
+        ])
+
+        let checkoutRequest = BTPayPalCheckoutRequest(amount: "1")
+
+        let expectation = expectation(description: "Tokenize completed")
+
+        payPalClient.tokenize(checkoutRequest) { _, _ in
+            expectation.fulfill()
+        }
+
+        wait(for: [expectation], timeout: 1)
+
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.browserPresentationStarted))
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.webAuthenticationSessionStarted))
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.webAuthenticationSessionSucceeded))
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.webAuthenticationSessionFailed))
+    }
+
+    func testTokenizeCheckout_whenAppSwitchFails_fallsBackToWebAuthenticationSessionWithAnalytics() {
         let fakeApplication = FakeApplication()
         fakeApplication.cannedOpenURLSuccess = false
         payPalClient.application = fakeApplication
@@ -1676,7 +1799,7 @@ class BTPayPalClient_Tests: XCTestCase {
             userAuthenticationEmail: "fake-pp@gmail.com"
         )
 
-        let expectation = expectation(description: "Tokenize started")
+        let expectation = expectation(description: "Tokenize completed")
 
         payPalClient.tokenize(checkoutRequest) { _, _ in
             expectation.fulfill()
@@ -1684,13 +1807,181 @@ class BTPayPalClient_Tests: XCTestCase {
 
         wait(for: [expectation], timeout: 1)
 
-        XCTAssertTrue(fakeApplication.openURLWasCalled)
-        XCTAssertEqual(fakeApplication.openCallCount, 2)
+        XCTAssertEqual(fakeApplication.openCallCount, 1)
+        XCTAssertEqual(payPalClient.approvalURL?.host, "www.some-url.com")
 
         XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.appSwitchFailed))
-        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.defaultBrowserStarted))
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.webAuthenticationSessionStarted))
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.browserPresentationStarted))
     }
     
+    // MARK: - App Switch end-to-end and fallback (DTINAPPXO-5385)
+
+    /// Canned body for every POST: the App Switch approval URL (Hermes) and the tokenized account (`paypal_accounts`)
+    private var appSwitchVaultResponseWithAccount: BTJSON {
+        BTJSON(value: [
+            "agreementSetup": [
+                "paypalAppApprovalUrl": "https://www.some-url.com/some-path?ba_token=BA-1"
+            ],
+            "paypalAccounts": [
+                ["nonce": "a-nonce", "type": "PayPalAccount"]
+            ]
+        ] as [String: Any])
+    }
+
+    private var appSwitchReturnSuccessURL: URL {
+        URL(string: "https://www.paypal.com/braintreeAppSwitchPayPal/success?ba_token=BA-1&switch_initiated_time=1")!
+    }
+
+    func testTokenize_whenPayPalAppOpensAndReturnsSuccess_completesWithNonce() {
+        let fakeApplication = FakeApplication()
+        payPalClient.application = fakeApplication
+        mockAPIClient.cannedResponseBody = appSwitchVaultResponseWithAccount
+
+        let appOpened = expectation(description: "PayPal app opened")
+        fakeApplication.onOpenURL = { appOpened.fulfill() }
+
+        let tokenizeCompleted = expectation(description: "tokenize completes")
+        payPalClient.tokenize(BTPayPalVaultRequest(enablePayPalAppSwitch: true)) { nonce, error in
+            XCTAssertNil(error)
+            XCTAssertEqual(nonce?.nonce, "a-nonce")
+            tokenizeCompleted.fulfill()
+        }
+
+        wait(for: [appOpened], timeout: 2)
+        payPalClient.handleReturnURL(appSwitchReturnSuccessURL)
+        wait(for: [tokenizeCompleted], timeout: 2)
+
+        XCTAssertEqual(fakeApplication.openCallCount, 1)
+        XCTAssertEqual(mockAPIClient.lastPOSTPath, "/v1/payment_methods/paypal_accounts")
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.appSwitchSucceeded))
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.tokenizeSucceeded))
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.browserPresentationStarted))
+    }
+
+    func testTokenize_whenPayPalAppOpensAndTokenizationFails_completesWithError() {
+        let fakeApplication = FakeApplication()
+        payPalClient.application = fakeApplication
+        // No `paypalAccounts` in the canned body, so tokenization on return cannot create a nonce
+        mockAPIClient.cannedResponseBody = BTJSON(value: [
+            "agreementSetup": [
+                "paypalAppApprovalUrl": "https://www.some-url.com/some-path?ba_token=BA-1"
+            ]
+        ])
+
+        let appOpened = expectation(description: "PayPal app opened")
+        fakeApplication.onOpenURL = { appOpened.fulfill() }
+
+        let tokenizeCompleted = expectation(description: "tokenize completes")
+        payPalClient.tokenize(BTPayPalVaultRequest(enablePayPalAppSwitch: true)) { nonce, error in
+            XCTAssertNil(nonce)
+            guard let error = error as NSError? else { XCTFail("Expected an error"); return }
+            XCTAssertEqual(error.domain, BTPayPalError.errorDomain)
+            XCTAssertEqual(error.code, BTPayPalError.failedToCreateNonce.errorCode)
+            tokenizeCompleted.fulfill()
+        }
+
+        wait(for: [appOpened], timeout: 2)
+        payPalClient.handleReturnURL(appSwitchReturnSuccessURL)
+        wait(for: [tokenizeCompleted], timeout: 2)
+    }
+
+    func testTokenize_whenAppSwitchFailsAndWebSessionReturnsSuccessURL_completesWithNonce() {
+        let fakeApplication = FakeApplication()
+        fakeApplication.cannedOpenURLSuccess = false
+        payPalClient.application = fakeApplication
+        mockAPIClient.cannedResponseBody = appSwitchVaultResponseWithAccount
+        mockWebAuthenticationSession.cannedResponseURL = URL(string: "sdk.ios.braintree://onetouch/v1/success?ba_token=BA-1")
+
+        let tokenizeCompleted = expectation(description: "tokenize completes")
+        payPalClient.tokenize(BTPayPalVaultRequest(enablePayPalAppSwitch: true)) { nonce, error in
+            XCTAssertNil(error)
+            XCTAssertEqual(nonce?.nonce, "a-nonce")
+            tokenizeCompleted.fulfill()
+        }
+
+        wait(for: [tokenizeCompleted], timeout: 2)
+
+        XCTAssertEqual(fakeApplication.openCallCount, 1)
+        XCTAssertEqual(mockAPIClient.lastPOSTPath, "/v1/payment_methods/paypal_accounts")
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.appSwitchFailed))
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.webAuthenticationSessionStarted))
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.tokenizeSucceeded))
+    }
+
+    func testTokenize_whenAppSwitchFails_keepsDidPayPalServerAttemptAppSwitchTrueDuringFallback() {
+        let fakeApplication = FakeApplication()
+        fakeApplication.cannedOpenURLSuccess = false
+        payPalClient.application = fakeApplication
+        mockAPIClient.cannedResponseBody = appSwitchVaultResponseWithAccount
+
+        let tokenizeCompleted = expectation(description: "tokenize completes")
+        payPalClient.tokenize(BTPayPalVaultRequest(enablePayPalAppSwitch: true)) { _, _ in
+            tokenizeCompleted.fulfill()
+        }
+
+        wait(for: [tokenizeCompleted], timeout: 2)
+
+        let attemptedAppSwitch = mockAPIClient.postedDidPayPalServerAttemptAppSwitchByEvent
+        XCTAssertEqual(attemptedAppSwitch[BTPayPalAnalytics.webAuthenticationSessionStarted], true)
+        XCTAssertEqual(attemptedAppSwitch[BTPayPalAnalytics.browserPresentationStarted], true)
+        XCTAssertEqual(attemptedAppSwitch[BTPayPalAnalytics.browserPresentationSucceeded], true)
+    }
+
+    func testTokenize_whenAppSwitchFails_webSessionURLKeepsSDKQueryParameters() {
+        let fakeApplication = FakeApplication()
+        fakeApplication.cannedOpenURLSuccess = false
+        payPalClient.application = fakeApplication
+        mockAPIClient.cannedResponseBody = appSwitchVaultResponseWithAccount
+
+        let tokenizeCompleted = expectation(description: "tokenize completes")
+        payPalClient.tokenize(BTPayPalVaultRequest(enablePayPalAppSwitch: true)) { _, _ in
+            tokenizeCompleted.fulfill()
+        }
+
+        wait(for: [tokenizeCompleted], timeout: 2)
+
+        guard let webSessionURL = payPalClient.approvalURL else { XCTFail("Expected a web session URL"); return }
+        XCTAssertEqual(webSessionURL, fakeApplication.lastOpenURL)
+
+        let components = URLComponents(url: webSessionURL, resolvingAgainstBaseURL: false)
+        XCTAssertEqual(components?.host, "www.some-url.com")
+        XCTAssertEqual(components?.path, "/some-path")
+
+        let queryItems = Dictionary(
+            uniqueKeysWithValues: (components?.queryItems ?? []).map { ($0.name, $0.value) }
+        )
+        XCTAssertEqual(queryItems["ba_token"], "BA-1")
+        XCTAssertEqual(queryItems["source"], "braintree_sdk")
+        XCTAssertEqual(queryItems["flow_type"], "va")
+        XCTAssertEqual(queryItems["merchant"], "testMerchantId")
+        XCTAssertEqual(queryItems["funding_source"], "paypal")
+        XCTAssertNotNil(queryItems["switch_initiated_time"] ?? nil)
+    }
+
+    func testTokenize_afterAppSwitchFallback_canOpenPayPalAppAgain() {
+        let fakeApplication = FakeApplication()
+        fakeApplication.cannedOpenURLSuccess = false
+        payPalClient.application = fakeApplication
+        mockAPIClient.cannedResponseBody = appSwitchVaultResponseWithAccount
+
+        let firstTokenizeCompleted = expectation(description: "first tokenize completes")
+        payPalClient.tokenize(BTPayPalVaultRequest(enablePayPalAppSwitch: true)) { _, _ in
+            firstTokenizeCompleted.fulfill()
+        }
+        wait(for: [firstTokenizeCompleted], timeout: 2)
+        XCTAssertFalse(payPalClient.hasOpenedURL)
+
+        let secondTokenizeCompleted = expectation(description: "second tokenize completes")
+        payPalClient.tokenize(BTPayPalVaultRequest(enablePayPalAppSwitch: true)) { _, _ in
+            secondTokenizeCompleted.fulfill()
+        }
+        wait(for: [secondTokenizeCompleted], timeout: 2)
+
+        XCTAssertEqual(fakeApplication.openCallCount, 2)
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(BTPayPalAnalytics.tokenizeDuplicateRequest))
+    }
+
     // MARK: - Analytics
 
     func testAPIClientMetadata_hasIntegrationSetToCustom() {

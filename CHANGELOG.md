@@ -1,5 +1,17 @@
 # Braintree iOS SDK Release Notes
 
+## unreleased
+* BraintreePayPal
+    * PayPal App Switch no longer uses `canOpenURL` to check whether the PayPal app is installed before requesting App Switch
+    * App Switch is now attempted with `UIApplication.open` using the `universalLinksOnly` option; if the universal link does not open the PayPal app, the flow falls back to `ASWebAuthenticationSession` (instead of the default browser)
+    * Send `paypal:tokenize:app-switch:host-did-become-active` when the merchant app becomes active again during an App Switch
+* BraintreeCore
+    * The SDK no longer checks whether the PayPal app is installed; `paypal_installed` is no longer sent to PayPal's analytics service (FPTI). Use the `paypal:tokenize:app-switch:succeeded` and `paypal:tokenize:app-switch:failed` events instead, which report whether the PayPal app actually opened
+    * `paypal` is no longer required in `LSApplicationQueriesSchemes`, unless you call the deprecated `isPayPalAppInstalled()`
+* BraintreeShopperInsights (BETA)
+    * Deprecate `isPayPalAppInstalled()` in `BTShopperInsightsClient` and `BTShopperInsightsClientV2`, as it is no longer needed; it will be removed in the next major version and still requires `paypal` in `LSApplicationQueriesSchemes`
+    * Deprecate `BTCustomerSessionRequest.init(hashedEmail:hashedPhoneNumber:payPalAppInstalled:venmoAppInstalled:purchaseUnits:payPalCampaigns:)`; use the new `init(hashedEmail:hashedPhoneNumber:venmoAppInstalled:purchaseUnits:payPalCampaigns:)` instead
+
 ## 7.14.0 (2026-11-10)
 * Remove CocoaPods support -- `Braintree.podspec` has been deleted and CocoaPods integration artifacts removed from the SDK, please migrate to a supported package manager
 * Fix `Braintree_Static.xcframework.zip` release asset missing `BraintreeUIComponents`
