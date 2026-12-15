@@ -87,7 +87,11 @@ struct BTAmericanExpressClient_Tests {
         #expect(error?.localizedDescription == "Invalid authorization provided: badAuth. See https://developer.paypal.com/braintree/docs/guides/client-sdk/setup/ios/v6#initialization for more info.")
     }
 
-    @Test("getRewardsBalance completion is invoked on the main thread", arguments: CompletionOutcome.allCases)
+    @Test(
+        "getRewardsBalance completion is invoked on the main thread",
+        .timeLimit(.minutes(1)),
+        arguments: CompletionOutcome.allCases
+    )
     func getRewardsBalance_completionInvokedOnMainThread(outcome: CompletionOutcome) async {
         switch outcome {
         case .success:
