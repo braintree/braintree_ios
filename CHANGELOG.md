@@ -1,5 +1,9 @@
 # Braintree iOS SDK Release Notes
 
+## unreleased
+* BraintreeCore
+  * Fix `NSLocalizedFailureReasonErrorKey` in HTTP 4xx/5xx errors being an `Array<String>` instead of a `String`, which crashed apps reading `NSError.localizedFailureReason` (value was an array in 6.x through 7.14.0)
+
 ## 7.14.0 (2026-11-10)
 * Remove CocoaPods support -- `Braintree.podspec` has been deleted and CocoaPods integration artifacts removed from the SDK, please migrate to a supported package manager
 * Fix `Braintree_Static.xcframework.zip` release asset missing `BraintreeUIComponents`
