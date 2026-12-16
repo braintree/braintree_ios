@@ -22,7 +22,8 @@ import BraintreeCore
     /// is main-actor-isolated and can't be used as a stored-property initializer value.
     var applicationStateProvider: ApplicationStateProviding?
 
-    /// Tracks whether a `handleNextAction` drive loop is already in flight on this client instance.
+    /// Tracks whether a `submitForPaymentAction` or `handleNextAction` call is already in flight on this
+    /// client instance. Shared by both, since both drive the same Payment Action.
     var isHandlingNextAction = false
 
     /// Options customizing the 3D Secure challenge presented during the Payment Actions drive path. Applies to
@@ -74,11 +75,17 @@ import BraintreeCore
         }
     }
     
-    /// Submit a payment method for a Payment Action.
-    /// - Parameter request: The payment method details to submit — e.g. a `BTCardPaymentActionRequest`.
-    /// - Returns: the resulting `BTPaymentActionStatus`.
+    /// Submit a payment method for a Payment Action, then drives the Payment Action forward from the state
+    /// the server returns, exactly as `handleNextAction` does: a recognized 3D Secure `nextAction` runs
+    /// device data collection and the challenge, so the result is already the final one. See
+    /// `handleNextAction` for how each result is reached.
+    /// - Parameter request: The payment method details to submit — e.g. a `BTCreditCard`.
+    /// - Returns: the resulting `BTPaymentActionResult`.
     /// - Throws: `BTPaymentActionError.clientTokenRequired` if this client was created with a
-    ///   tokenization key, or an `Error` describing the underlying failure.
+    ///   tokenization key, `BTPaymentActionError.submitForPaymentActionAlreadyInProgress` if called while a
+    ///   previous submit or `handleNextAction` call on this instance hasn't completed, or the
+    ///   underlying network/decoding/3DS error.
+    @MainActor
     public func submitForPaymentAction(
         _ request: BTPaymentActionRequest
     ) async throws -> BTPaymentActionResult {
@@ -86,14 +93,16 @@ import BraintreeCore
             throw BTPaymentActionError.clientTokenRequired
         }
 
-        do {
-            let body = try SetPaymentActionPaymentMethodGraphQLBody(request: request)
-            let paymentAction = try await setPaymentActionPaymentMethod(body)
-            return result(from: paymentAction)
-        } catch {
-            // TODO: Replace with the exact error type in a later PR.
-            throw error
+        guard !isHandlingNextAction else {
+            throw BTPaymentActionError.submitForPaymentActionAlreadyInProgress
         }
+
+        isHandlingNextAction = true
+        defer { isHandlingNextAction = false }
+
+        let body = try SetPaymentActionPaymentMethodGraphQLBody(request: request)
+        let paymentAction = try await setPaymentActionPaymentMethod(body)
+        return try await drive(startingWith: paymentAction)
     }
     
     /// Drives the Payment Action forward from its current server state until a terminal outcome or
@@ -132,8 +141,8 @@ import BraintreeCore
     /// - Returns: the resulting `BTPaymentActionResult`.
     /// - Throws: `BTPaymentActionError.clientTokenRequired` if this client was created with a
     ///   tokenization key, `BTPaymentActionError.handleNextActionAlreadyInProgress` if called while a
-    ///   previous invocation on this instance hasn't completed, or the underlying fetch/decoding/3DS
-    ///   error.
+    ///   previous submit or `handleNextAction` call on this instance hasn't completed, or the underlying
+    ///   fetch/decoding/3DS error.
     @MainActor
     public func handleNextAction() async throws -> BTPaymentActionResult {
         guard apiClient.authorization.type == .clientToken else {
@@ -147,61 +156,7 @@ import BraintreeCore
         isHandlingNextAction = true
         defer { isHandlingNextAction = false }
 
-        // Shared across every step in this call so device data collection and the challenge use the same
-        // CardinalSession, as the existing 3DS flow does. Built lazily so non-3DS merchants never construct it.
-        var threeDSecureProvider: BTPaymentActionThreeDSecureProvider?
-
-        // Tracks whether this call ever actually drove a 3DS action, so the `payment-actions:verify:*`
-        // lifecycle events only fire for calls that engaged 3DS — many `handleNextAction` calls never
-        // touch 3DS at all (e.g. a Payment Action that's already `.readyForConfirmation`).
-        var didEngageThreeDSecure = false
-
-        // Not `[weak self]`: `handler` is local and never outlives this call, so there's no retain cycle,
-        // and `self` stays alive for the whole method.
-        let handler = NextActionHandler(
-            fetchPaymentAction: {
-                try await self.getPaymentAction()
-            },
-            resolveCustomerAction: { nextAction in
-                let provider: BTPaymentActionThreeDSecureProvider
-                if let existingThreeDSecureProvider = threeDSecureProvider {
-                    provider = existingThreeDSecureProvider
-                } else {
-                    self.apiClient.sendAnalyticsEvent(BTPaymentActionAnalytics.verifyStarted)
-                    didEngageThreeDSecure = true
-                    provider = try await self.makeThreeDSecureProvider()
-                    threeDSecureProvider = provider
-                }
-
-                return try await self.resolveCustomerAction(nextAction, using: provider)
-            }
-        )
-
-        do {
-            let driveResult = try await handler.drive()
-
-            switch driveResult {
-            case .paymentAction(let paymentAction):
-                if didEngageThreeDSecure {
-                    notifyThreeDSecureSuccess()
-                }
-                return result(from: paymentAction)
-            case .threeDSecureStepRepeated(let paymentAction):
-                // The merchant still gets `.customerActionRequired`, but 3DS didn't complete.
-                notifyThreeDSecureFailure(description: NextActionHandler.stepRepeatedDescription)
-                return result(from: paymentAction)
-            case .threeDSecureCanceled(let id):
-                // The canceled/failed lifecycle event for an abandoned challenge already fired in
-                // `resolveCustomerAction`, at the point the abandonment reason (cancel vs. timeout)
-                // was actually known.
-                return BTPaymentActionResult(type: .threeDSecureCanceled, id: id)
-            }
-        } catch {
-            if didEngageThreeDSecure {
-                notifyThreeDSecureFailure(description: error.localizedDescription)
-            }
-            throw error
-        }
+        return try await drive(startingWith: nil)
     }
 
     // MARK: - Internal Methods
@@ -385,15 +340,5 @@ import BraintreeCore
         case .unknown:
             return BTPaymentActionResult(type: .unrecognized, id: paymentAction.id)
         }
-    }
-
-    // MARK: - Analytics Helper Methods
-
-    private func notifyThreeDSecureSuccess() {
-        apiClient.sendAnalyticsEvent(BTPaymentActionAnalytics.verifySucceeded)
-    }
-
-    private func notifyThreeDSecureFailure(description: String) {
-        apiClient.sendAnalyticsEvent(BTPaymentActionAnalytics.verifyFailed, errorDescription: description)
     }
 }
