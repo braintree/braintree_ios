@@ -1,11 +1,13 @@
-import XCTest
+import Testing
 @testable import BraintreeAmericanExpress
 
-final class BTAmericanExpress_Tests: XCTestCase {
-    
-    func test_getRewardsBalanceAnalyticsEvents_sendsExpectedEventNames() {
-        XCTAssertEqual(BTAmericanExpressAnalytics.started, "amex:rewards-balance:started")
-        XCTAssertEqual(BTAmericanExpressAnalytics.failed, "amex:rewards-balance:failed")
-        XCTAssertEqual(BTAmericanExpressAnalytics.succeeded, "amex:rewards-balance:succeeded")
+@Suite("BTAmericanExpressAnalytics")
+struct BTAmericanExpressAnalytics_Tests {
+
+    @Test("getRewardsBalance analytics events use the expected names")
+    func getRewardsBalanceAnalyticsEvents_haveExpectedEventNames() {
+        #expect(BTAmericanExpressAnalytics.started == "amex:rewards-balance:started")
+        #expect(BTAmericanExpressAnalytics.failed == "amex:rewards-balance:failed")
+        #expect(BTAmericanExpressAnalytics.succeeded == "amex:rewards-balance:succeeded")
     }
 }
