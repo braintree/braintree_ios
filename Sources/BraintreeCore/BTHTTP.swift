@@ -277,7 +277,7 @@ class BTHTTP: NSObject, URLSessionTaskDelegate {
         let responseContentType: String? = response.mimeType
         var errorUserInfo: [String: Any] = [BTCoreConstants.urlResponseKey: response]
         
-        errorUserInfo[NSLocalizedFailureReasonErrorKey] = [HTTPURLResponse.localizedString(forStatusCode: response.statusCode)]
+        errorUserInfo[NSLocalizedFailureReasonErrorKey] = HTTPURLResponse.localizedString(forStatusCode: response.statusCode)
         
         var json = BTJSON()
         if responseContentType == "application/json" {

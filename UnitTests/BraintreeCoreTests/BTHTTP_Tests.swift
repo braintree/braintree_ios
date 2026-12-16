@@ -327,7 +327,8 @@ final class BTHTTP_Tests: XCTestCase {
             XCTAssertEqual(error.domain, BTHTTPError.errorDomain)
             XCTAssertEqual(error.code, BTHTTPError.clientError([:]).errorCode)
             XCTAssertEqual(error.localizedDescription, "This is an error message from the gateway")
-            XCTAssertNotNil(error.userInfo[NSLocalizedFailureReasonErrorKey])
+            XCTAssertEqual(error.userInfo[NSLocalizedFailureReasonErrorKey] as? String, "forbidden")
+            XCTAssertEqual(error.localizedFailureReason, "forbidden")
         }
     }
 
@@ -350,7 +351,8 @@ final class BTHTTP_Tests: XCTestCase {
             XCTAssertEqual(error.code, BTHTTPError.rateLimitError([:]).errorCode)
             XCTAssertEqual(error.userInfo[NSLocalizedDescriptionKey] as! String, "You are being rate-limited.")
             XCTAssertEqual(error.userInfo[NSLocalizedRecoverySuggestionErrorKey] as! String, "Please try again in a few minutes.")
-            XCTAssertNotNil(error.userInfo[NSLocalizedFailureReasonErrorKey])
+            XCTAssertEqual(error.userInfo[NSLocalizedFailureReasonErrorKey] as? String, "client error")
+            XCTAssertEqual(error.localizedFailureReason, "client error")
         }
     }
 
@@ -375,7 +377,8 @@ final class BTHTTP_Tests: XCTestCase {
             XCTAssertTrue(error.userInfo[BTCoreConstants.urlResponseKey] is HTTPURLResponse)
             XCTAssertEqual(error.localizedDescription, "This is an error message from the gateway")
             XCTAssertEqual(error.localizedRecoverySuggestion, "Please try again later.")
-            XCTAssertNotNil(error.userInfo[NSLocalizedFailureReasonErrorKey])
+            XCTAssertEqual(error.userInfo[NSLocalizedFailureReasonErrorKey] as? String, "service unavailable")
+            XCTAssertEqual(error.localizedFailureReason, "service unavailable")
         }
     }
 
