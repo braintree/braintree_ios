@@ -3,13 +3,13 @@ import Foundation
 ///  Error details associated with American Express.
 public enum BTAmericanExpressError: Int, Error, CustomNSError, LocalizedError, Equatable {
 
-    /// Unknown error
+    /// 0. Unknown error
     case unknown
 
-    /// An API response was received with missing rewards data
+    /// 1. An API response was received with missing rewards data
     case noRewardsData
 
-    /// The `BTAmericanExpressClient` was deallocated before the request completed
+    /// 2. The `BTAmericanExpressClient` was deallocated before the request completed
     case deallocated
 
     /// The error domain for ``BTAmericanExpressError``.
