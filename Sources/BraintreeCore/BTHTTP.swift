@@ -67,6 +67,14 @@ class BTHTTP: NSObject, URLSessionTaskDelegate {
         self.customBaseURL = customBaseURL
     }
 
+    // MARK: - Connection Management
+
+    /// Closes pooled connections on this session so the next request opens a fresh one.
+    /// Use after returning from an app switch, when connections in the pool may have gone stale while the app was backgrounded.
+    func resetConnections() async {
+        await session.reset()
+    }
+
     // MARK: - HTTP Methods
     
     func get(

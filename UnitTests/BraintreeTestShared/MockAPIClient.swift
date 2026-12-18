@@ -71,6 +71,12 @@ public class MockAPIClient: BTAPIClient {
         shouldResumePOST = true
     }
 
+    public var resetConnectionsCallCount = 0
+
+    public override func resetConnections() async {
+        resetConnectionsCallCount += 1
+    }
+
     public override func get(
         _ path: String,
         parameters: Encodable?,
