@@ -21,6 +21,7 @@ import BraintreeCore
     ///   - completion:  A completion block that is invoked when the request has completed. If the request succeeds,
     ///   `rewardsBalance` will contain information about the rewards balance and `error` will be `nil` (see exceptions in note);
     ///   if it fails, `rewardsBalance` will be `nil` and `error` will describe the failure.
+    /// - Note: If the nonce is associated with an ineligible card or a card with insufficient points, the `rewardsBalance` will contain this information as `errorMessage` and `errorCode`.
     @objc(getRewardsBalanceForNonce:currencyIsoCode:completion:)
     public func getRewardsBalance(
         forNonce nonce: String,
