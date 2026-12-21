@@ -23,6 +23,8 @@ struct EditFIRow: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    @State private var sideBySideRowHeight: CGFloat = 0
+
     // MARK: - Private Properties
 
     /// Fixed rather than the merchant's text color, so it stays legible on the fixed pill background.
@@ -80,12 +82,18 @@ struct EditFIRow: View {
             if showsBrandMark {
                 brandCluster
             }
-            fiCluster
+            fiCluster(minimumTapHeight: Self.minimumTapHeight(rowHeight: sideBySideRowHeight))
                 .padding(.leading, showsBrandMark ? fundingInstrumentGap : 0)
 
             // Keep the cluster left-aligned; the pill hugs the brand mark.
             Spacer(minLength: 0)
         }
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: RowHeightKey.self, value: proxy.size.height)
+            }
+        )
+        .onPreferenceChange(RowHeightKey.self) { sideBySideRowHeight = $0 }
     }
 
     private var stackedLayout: some View {
@@ -99,17 +107,18 @@ struct EditFIRow: View {
             }
             if content != .brandOnly {
                 HStack(spacing: 0) {
-                    fiCluster
+                    // The pill has its own row here, so a taller tap area would reach the rows around it.
+                    fiCluster(minimumTapHeight: 0)
                     Spacer(minLength: 0)
                 }
             }
         }
     }
 
-    @ViewBuilder private var fiCluster: some View {
+    @ViewBuilder private func fiCluster(minimumTapHeight: CGFloat) -> some View {
         switch content {
         case .instrument(let summary):
-            editable(label: fiAccessibilityLabel(for: summary)) {
+            editable(label: fiAccessibilityLabel(for: summary), minimumTapHeight: minimumTapHeight) {
                 fiPill {
                     HStack(spacing: EditFIStyleDefaultConstants.fundingInstrumentViewEditSpacing) {
                         HStack(spacing: EditFIStyleDefaultConstants.fundingInstrumentViewGroupSpacing) {
@@ -141,9 +150,11 @@ struct EditFIRow: View {
             }
 
             if isEditable {
-                editable(label: email) { pill }
+                editable(label: emailAccessibilityLabel(email), minimumTapHeight: minimumTapHeight) { pill }
             } else {
                 pill
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(emailAccessibilityLabel(email))
             }
         case .brandOnly:
             EmptyView()
@@ -151,17 +162,36 @@ struct EditFIRow: View {
     }
 
     /// The whole pill is the tap target, not just the pencil: a 20pt glyph is well under the 44pt
-    /// minimum and is the only affordance the buyer has to change what will be charged.
-    private func editable(label: String, @ViewBuilder content: () -> some View) -> some View {
+    /// minimum and is the only affordance the buyer has to change what will be charged. The pill
+    /// itself is about 28pt tall, so the tap area also grows into the empty space above and below it,
+    /// up to `minimumTapHeight`, without moving the pill.
+    private func editable(
+        label: String,
+        minimumTapHeight: CGFloat,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
         Button(action: onEdit) {
             content()
+                .frame(minHeight: minimumTapHeight)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Change payment method")
+    }
+
+    /// Up to 44pt, but never taller than the row, so the tap area doesn't change the layout or reach
+    /// the Pay Later line below. With the 48pt logo it gets the full 44pt; with the brand mark hidden
+    /// the row is only as tall as the pill, so the tap area stays the size of the pill. Internal for testing.
+    static func minimumTapHeight(rowHeight: CGFloat) -> CGFloat {
+        min(EditFIStyleDefaultConstants.minimumTapTargetSide, rowHeight)
+    }
+
+    /// Names PayPal when the brand mark is hidden, like `fiAccessibilityLabel`. Internal for testing.
+    func emailAccessibilityLabel(_ email: String) -> String {
+        showsBrandMark ? email : "PayPal, \(email)"
     }
 
     /// Names PayPal when the brand mark is hidden, and never reads an empty label. Internal for testing.
@@ -290,5 +320,17 @@ struct EditFIRow: View {
             return nil
         }
         return summary.type == .bank ? "BankFundingIcon" : "CardFundingIcon"
+    }
+}
+
+// MARK: - RowHeightKey
+
+/// Reports the side-by-side row's height so the pill's tap area can fill the free space around it.
+private struct RowHeightKey: PreferenceKey {
+
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }

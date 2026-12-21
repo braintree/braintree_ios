@@ -240,6 +240,9 @@ public struct PayPalSavedPaymentMethodView: View {
 /// Full-screen loader shown while the PayPal edit flow is being prepared.
 private struct EditFlowLoadingView: View {
 
+    /// Spoken instead of the spinner's asset name, so a VoiceOver user knows the tap worked.
+    private static let accessibilityLabel = "Loading"
+
     @State private var rotation = 0.0
 
     var body: some View {
@@ -256,7 +259,11 @@ private struct EditFlowLoadingView: View {
                 .foregroundColor(Color(uiColor: EditFIStyleDefaultConstants.editLoaderSpinnerColor))
                 .rotationEffect(.degrees(rotation))
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.accessibilityLabel)
         .onAppear {
+            // Announced as well, since VoiceOver focus may stay on the pill that was tapped.
+            UIAccessibility.post(notification: .announcement, argument: Self.accessibilityLabel)
             withAnimation(
                 .linear(duration: EditFIStyleDefaultConstants.editLoaderSpinnerRotationDuration)
                     .repeatForever(autoreverses: false)
