@@ -2,7 +2,9 @@ import Foundation
 import PassKit
 import BraintreeCore
 
-/// Used to process Apple Pay payments
+/// Used to process Apple Pay payments.
+///
+/// Use `BTApplePayClient` to create a `PKPaymentRequest` from your Braintree configuration and to tokenize the authorized `PKPayment`.
 @objc public class BTApplePayClient: NSObject {
 
     // MARK: - Internal Properties

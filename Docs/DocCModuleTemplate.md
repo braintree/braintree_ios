@@ -42,3 +42,35 @@ swift package --sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
 ```
 
 The target must produce 0 warnings and 0 errors. Then confirm the landing page lists every public top-level type.
+
+## 6. Preview the page
+
+Build the module's docs in a throwaway copy of the package, then serve the result locally to review the rendered pages:
+
+```
+MODULE=<Module>
+WORK="$(mktemp -d)"
+mkdir -p "$WORK/package"
+cp Package.swift "$WORK/package/"
+[ -f Package.resolved ] && cp Package.resolved "$WORK/package/"
+cp -R Sources Frameworks "$WORK/package/"
+
+(cd "$WORK/package" && xcodebuild docbuild \
+  -scheme "$MODULE" \
+  -destination 'generic/platform=iOS' \
+  -derivedDataPath "$WORK/dd" -quiet)
+
+xcrun docc process-archive transform-for-static-hosting \
+  "$WORK/dd/Build/Products/Debug-iphoneos/$MODULE.doccarchive" \
+  --output-path "$WORK/site"
+
+cd "$WORK/site" && python3 -m http.server 8765 --bind 127.0.0.1
+```
+
+Then open `http://127.0.0.1:8765/documentation/<module-lowercased>/`. Check:
+
+- The landing page: overview, examples and Topics groups.
+- Each top-level type page, and that every public method and property appears (compare with the jazzy page for the same type).
+- The error enum: each case has a summary line with the code in a separate "Error code" paragraph.
+
+Stop the server and delete `$WORK` when you are done.

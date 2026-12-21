@@ -1,28 +1,39 @@
 import Foundation
 
-/// Error codes associated with Apple Pay.
+/// Errors associated with Apple Pay.
 public enum BTApplePayError: Int, Error, CustomNSError, LocalizedError, Equatable {
 
-    /// 0. Unknown error
+    /// Unknown error.
+    ///
+    /// Error code `0`.
     case unknown
 
-    /// 1. Apple Pay is disabled in the Braintree Control Panel
+    /// Apple Pay is disabled in the Braintree Control Panel.
+    ///
+    /// Error code `1`.
     case unsupported
 
-    /// 2. No Apple Pay Card data was returned
+    /// No Apple Pay card data was returned.
+    ///
+    /// Error code `2`.
     case noApplePayCardsReturned
 
-    /// 3. Unable to create BTApplePayCardNonce
+    /// Unable to create a ``BTApplePayCardNonce``.
+    ///
+    /// Error code `3`.
     case failedToCreateNonce
 
+    /// The error domain for ``BTApplePayError``.
     public static var errorDomain: String {
         "com.braintreepayments.BTApplePayErrorDomain"
     }
 
+    /// The numeric error code for this error.
     public var errorCode: Int {
         rawValue
     }
 
+    /// A localized description of the error.
     public var errorDescription: String? {
         switch self {
         case .unknown:
