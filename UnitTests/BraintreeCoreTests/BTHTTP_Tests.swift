@@ -507,8 +507,8 @@ final class BTHTTP_Tests: XCTestCase {
 
     func testURLSessionConfiguration_hasCustomTimeoutSettings() {
         let sut = BTHTTP(authorization: fakeTokenizationKey)
-        XCTAssertEqual(sut.session.configuration.timeoutIntervalForRequest, 30)
-        XCTAssertEqual(sut.session.configuration.timeoutIntervalForResource, 30)
+        XCTAssertEqual(sut.session.configuration.timeoutIntervalForRequest, 60)
+        XCTAssertEqual(sut.session.configuration.timeoutIntervalForResource, 60)
     }
 
     func testResetConnections_keepsSessionUsable() async {
