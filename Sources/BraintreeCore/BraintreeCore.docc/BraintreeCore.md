@@ -4,7 +4,7 @@ The foundation of the Braintree iOS SDK. Every payment module builds on it.
 
 ## Overview
 
-`BraintreeCore` provides what every payment module needs: authorization with a client token or tokenization key, networking, configuration, analytics and the shared result and error types. You rarely call it directly; each payment module creates its own ``BTAPIClient`` from the authorization string you pass to its client.
+`BraintreeCore` provides what every payment module needs: authorization with a client token or tokenization key, networking, configuration, analytics and the shared result and error types. Most of it is internal plumbing: you pass your authorization string to a payment module's client, and that client handles the rest. The types you use directly are ``BTAppContextSwitcher`` for returning from app switches and the shared result and error types.
 
 The SDK is split into modules. Add `BraintreeCore` plus the modules for the payment methods you support.
 
@@ -57,11 +57,6 @@ do {
 
 ## Topics
 
-### Authorizing and making requests
-
-- ``BTAPIClient``
-- ``BTGraphQLEncodableBody``
-
 ### Returning from app switches
 
 - ``BTAppContextSwitcher``
@@ -81,3 +76,10 @@ do {
 - ``BTHTTPError``
 - ``BTJSONError``
 - ``BTAnalyticsServiceError``
+
+### Internal use
+
+These types are intended for use by Braintree modules, not merchant integrations.
+
+- ``BTAPIClient``
+- ``BTGraphQLEncodableBody``
