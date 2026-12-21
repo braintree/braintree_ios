@@ -3,25 +3,37 @@ import Foundation
 ///  Error codes associated with a client token.
 public enum BTClientTokenError: Error, CustomNSError, LocalizedError, Equatable {
 
-    /// 0. Authorization fingerprint was not present or invalid
+    /// Authorization fingerprint was not present or invalid.
+    ///
+    /// Error code `0`.
     case invalidAuthorizationFingerprint
 
-    /// 1. Config URL was missing or invalid
+    /// Config URL was missing or invalid.
+    ///
+    /// Error code `1`.
     case invalidConfigURL
 
-    /// 2. Invalid client token format
+    /// Invalid client token format.
+    ///
+    /// Error code `2`.
     case invalidFormat(String)
 
-    /// 3. Unsupported client token version
+    /// Unsupported client token version.
+    ///
+    /// Error code `3`.
     case unsupportedVersion
     
-    /// 4. Failed decoding from Base64 or UTF8
+    /// Failed decoding from Base64 or UTF8.
+    ///
+    /// Error code `4`.
     case failedDecoding(String)
 
+    /// The error domain for ``BTClientTokenError``.
     public static var errorDomain: String {
         "com.braintreepayments.BTClientTokenErrorDomain"
     }
 
+    /// The numeric error code for this error.
     public var errorCode: Int {
         switch self {
         case .invalidAuthorizationFingerprint:
@@ -38,6 +50,7 @@ public enum BTClientTokenError: Error, CustomNSError, LocalizedError, Equatable 
     }
     
     // swiftlint:disable line_length
+    /// A localized description of the error.
     public var errorDescription: String? {
         switch self {
         case .invalidAuthorizationFingerprint:

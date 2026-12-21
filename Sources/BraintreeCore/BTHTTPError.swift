@@ -3,49 +3,77 @@ import Foundation
 /// Error codes associated with BTHTTP
 public enum BTHTTPError: Error, CustomNSError, LocalizedError, Equatable {
 
-    /// 0. Unknown error (reserved)
+    /// Unknown error (reserved).
+    ///
+    /// Error code `0`.
     case unknown
 
-    /// 1. The response had a Content-Type header that is not supported
+    /// The response had a Content-Type header that is not supported.
+    ///
+    /// Error code `1`.
     case responseContentTypeNotAcceptable([String: Any])
 
-    /// 2. The response was a 4xx error, e.g. 422, indicating a problem with the client's request
+    /// The response was a 4xx error, e.g. 422, indicating a problem with the client's request.
+    ///
+    /// Error code `2`.
     case clientError([String: Any])
 
-    /// 3. The response was a 5xx server error
+    /// The response was a 5xx server error.
+    ///
+    /// Error code `3`.
     case serverError([String: Any])
 
-    /// 4. The BTHTTP instance was missing a base URL
+    /// The BTHTTP instance was missing a base URL.
+    ///
+    /// Error code `4`.
     case missingBaseURL([String: Any])
 
-    /// 5. The response was a 429, indicating a rate limiting error
+    /// The response was a 429, indicating a rate limiting error.
+    ///
+    /// Error code `5`.
     case rateLimitError([String: Any])
 
-    /// 6. The data object was unexpectedly nil
+    /// The data object was unexpectedly nil.
+    ///
+    /// Error code `6`.
     case dataNotFound
 
-    /// 7. The HTTP response could not be created or is invalid
+    /// The HTTP response could not be created or is invalid.
+    ///
+    /// Error code `7`.
     case httpResponseInvalid
 
-    /// 8. The URL string is either malformed or invalid
+    /// The URL string is either malformed or invalid.
+    ///
+    /// Error code `8`.
     case urlStringInvalid
 
-    /// 9. The client API URL is either malformed or invalid
+    /// The client API URL is either malformed or invalid.
+    ///
+    /// Error code `9`.
     case clientApiURLInvalid
 
-    /// 10. The authorization fingerprint is invalid
+    /// The authorization fingerprint is invalid.
+    ///
+    /// Error code `10`.
     case invalidAuthorizationFingerprint
     
-    /// 11. Failed to convert `Encodable` type to `[String: Any]` dictionary
+    /// Failed to convert `Encodable` type to `[String: Any]` dictionary.
+    ///
+    /// Error code `11`.
     case serializationError(String)
 
-    /// 12. Deallocated HTTPClient
+    /// Deallocated HTTPClient.
+    ///
+    /// Error code `12`.
     case deallocated(String)
 
+    /// The error domain for ``BTHTTPError``.
     public static var errorDomain: String {
         BTCoreConstants.httpErrorDomain
     }
 
+    /// The numeric error code for this error.
     public var errorCode: Int {
         switch self {
         case .unknown:
@@ -110,6 +138,7 @@ public enum BTHTTPError: Error, CustomNSError, LocalizedError, Equatable {
 
     // MARK: - Equatable Conformance
 
+    /// Two errors are equal when they have the same error code.
     public static func == (lhs: BTHTTPError, rhs: BTHTTPError) -> Bool {
         lhs.errorCode == rhs.errorCode
     }

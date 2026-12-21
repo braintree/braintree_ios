@@ -1,20 +1,29 @@
 import Foundation
 
+/// Errors thrown when reading or parsing JSON with `BTJSON`.
 public enum BTJSONError: Error, CustomNSError, LocalizedError, Equatable {
 
-    /// 0. JSONSerialization failure
+    /// `JSONSerialization` failed to parse the data.
+    ///
+    /// Error code `0`.
     case jsonSerializationFailure
     
-    /// 1. Invalid index
+    /// Attempted to index into a value that is not an array.
+    ///
+    /// Error code `1`.
     case indexInvalid(Int)
     
-    /// 2. Invalid key
+    /// Attempted to index into a value that is not a dictionary.
+    ///
+    /// Error code `2`.
     case keyInvalid(String)
     
+    /// The error domain for ``BTJSONError``.
     public static var errorDomain: String {
         "com.braintreepayments.BTJSONErrorDomain"
     }
     
+    /// The numeric error code for this error.
     public var errorCode: Int {
         switch self {
         case .jsonSerializationFailure:
@@ -26,6 +35,7 @@ public enum BTJSONError: Error, CustomNSError, LocalizedError, Equatable {
         }
     }
     
+    /// A localized description of the error.
     public var errorDescription: String? {
         switch self {
         case .jsonSerializationFailure:
