@@ -104,17 +104,20 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
         XCTAssertEqual(row.fiAccessibilityLabel(for: fi), "PayPal, Visa, ending in 1 2 3 4")
     }
 
-    /// An editable email gets the same "PayPal, " prefix as a card when the brand mark is hidden.
+    /// An email, editable or not, gets the same "PayPal, " prefix as a card when the brand mark is hidden.
     func testEmailAccessibilityLabel_namesPayPalOnlyWhenTheBrandMarkIsHidden() {
         let email = "buyer@example.com"
-        let content = EditFIRow.Content.displayOnly(email: email, isEditable: true)
         let hiddenBrand = PayPalSavedPaymentMethodViewStyle(showPayPalLogo: false, showPayPalLabel: false)
 
-        XCTAssertEqual(row(content).emailAccessibilityLabel(email), email)
-        XCTAssertEqual(
-            EditFIRow(content: content, style: hiddenBrand, onEdit: {}).emailAccessibilityLabel(email),
-            "PayPal, buyer@example.com"
-        )
+        for isEditable in [true, false] {
+            let content = EditFIRow.Content.displayOnly(email: email, isEditable: isEditable)
+
+            XCTAssertEqual(row(content).emailAccessibilityLabel(email), email)
+            XCTAssertEqual(
+                EditFIRow(content: content, style: hiddenBrand, onEdit: {}).emailAccessibilityLabel(email),
+                "PayPal, buyer@example.com"
+            )
+        }
     }
 
     // MARK: - Credit messaging
@@ -205,5 +208,60 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
     func testRender_longLabelTruncatesWithoutTrapping() throws {
         let fi = try instrument(label: String(repeating: "Very Long Bank Name ", count: 10))
         try render(row(.instrument(fi)), typeSize: .accessibility5)
+    }
+
+    // MARK: - Tap target
+
+    /// 44pt where the row has room for it (the default 48pt logo), otherwise only as tall as the row,
+    /// so the tap area never reaches the Pay Later line and its "Learn more" link below.
+    func testMinimumTapHeight_is44ptButNeverTallerThanTheRow() {
+        XCTAssertEqual(EditFIRow.minimumTapHeight(rowHeight: 48), 44)
+        XCTAssertEqual(EditFIRow.minimumTapHeight(rowHeight: 60), 44)
+        XCTAssertEqual(EditFIRow.minimumTapHeight(rowHeight: 36), 36)
+        XCTAssertEqual(EditFIRow.minimumTapHeight(rowHeight: 0), 0)
+    }
+
+    func testEditTapArea_withTheLogo_doesNotGrowTheRow() throws {
+        XCTAssertEqual(rowHeight(row(.instrument(try instrument()))), EditFIStyleDefaultConstants.payPalLogoSide)
+        XCTAssertEqual(
+            rowHeight(row(.displayOnly(email: "buyer@example.com", isEditable: true))),
+            EditFIStyleDefaultConstants.payPalLogoSide
+        )
+    }
+
+    /// Without the brand mark the row is only as tall as the ~28pt pill and must stay that way.
+    func testEditTapArea_withTheBrandMarkHidden_doesNotGrowTheRow() throws {
+        let style = PayPalSavedPaymentMethodViewStyle(showPayPalLogo: false, showPayPalLabel: false)
+        let height = rowHeight(EditFIRow(content: .instrument(try instrument()), style: style, onEdit: {}))
+
+        XCTAssertLessThan(height, EditFIStyleDefaultConstants.minimumTapTargetSide)
+    }
+
+    /// Stacked, the pill has its own row below the brand mark, so it gets no extra tap height.
+    func testEditTapArea_whenStacked_doesNotGrowThePillRow() throws {
+        let height = rowHeight(row(.instrument(try instrument())), width: 120)
+        let brandMarkAndSpacing = EditFIStyleDefaultConstants.payPalLogoSide + EditFIStyleDefaultConstants.stackedLayoutSpacing
+
+        XCTAssertGreaterThan(height, brandMarkAndSpacing)
+        XCTAssertLessThan(height - brandMarkAndSpacing, EditFIStyleDefaultConstants.minimumTapTargetSide)
+    }
+
+    /// Hosts the row in a window so the measured row height reaches the tap area, then sizes it again.
+    private func rowHeight(_ row: EditFIRow, width: CGFloat = 393) -> CGFloat {
+        let host = UIHostingController(rootView: row.frame(width: width))
+        if #available(iOS 16.4, *) {
+            host.safeAreaRegions = []
+        }
+        let fitting = CGSize(width: width, height: .greatestFiniteMagnitude)
+        let window = UIWindow(frame: CGRect(origin: .zero, size: host.sizeThatFits(in: fitting)))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        for _ in 0..<2 {
+            host.view.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        return host.sizeThatFits(in: fitting).height
     }
 }

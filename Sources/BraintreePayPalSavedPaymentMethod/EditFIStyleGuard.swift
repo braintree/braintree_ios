@@ -46,6 +46,9 @@ enum EditFIStyleDefaultConstants {
 
     static let payPalLogoSide: CGFloat = 48
 
+    /// Apple's minimum tap target height for the edit pill.
+    static let minimumTapTargetSide: CGFloat = 44
+
     /// Gap between the brand mark and the pill once they stack at large text sizes.
     static let stackedLayoutSpacing: CGFloat = 6
 
