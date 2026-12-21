@@ -1072,6 +1072,25 @@ class BTVenmoClient_Tests: XCTestCase {
         XCTAssertEqual(vaultedNonce.username, "venmojoe")
         XCTAssertTrue(vaultedNonce.isDefault)
     }
+
+    func testVaultAsync_resetsConnectionsBeforePosting() async throws {
+        mockAPIClient.authorization = try! BTClientToken(clientToken: TestClientTokenFactory.validClientToken)
+        mockAPIClient.cannedResponseBody = BTJSON(value: [
+            "venmoAccounts": [[
+                "type": "VenmoAccount",
+                "nonce": "vaulted-venmo-nonce",
+                "description": "VenmoAccount",
+                "consumed": false,
+                "default": true,
+                "details": ["username": "venmojoe"]
+            ] as [String: Any]]
+        ])
+
+        _ = try await venmoClient.vault("fake-nonce")
+
+        XCTAssertEqual(mockAPIClient.resetConnectionsCallCount, 1)
+        XCTAssertEqual(mockAPIClient.lastPOSTPath, "v1/payment_methods/venmo_accounts")
+    }
     
     func testVaultAsync_whenAPICallFails_throwsError() async {
         mockAPIClient.authorization = try! BTClientToken(clientToken: TestClientTokenFactory.validClientToken)
