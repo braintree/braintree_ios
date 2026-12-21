@@ -578,6 +578,29 @@ class BTPayPalClient_Tests: XCTestCase {
     }
 
     @MainActor
+    func testHandleReturn_whenSucceeds_resetsConnectionsBeforeTokenizing() async throws {
+        mockAPIClient.cannedResponseBody = BTJSON(value: [
+            "paypalAccounts": [["nonce": "a-nonce", "type": "PayPalAccount"]]
+        ])
+        payPalClient.payPalRequest = BTPayPalVaultRequest()
+
+        let returnURL = URL(string: "bar://onetouch/v1/success?token=hermes_token")!
+        _ = try await payPalClient.handleReturn(returnURL, paymentType: .vault)
+
+        XCTAssertEqual(mockAPIClient.resetConnectionsCallCount, 1)
+        XCTAssertEqual(mockAPIClient.lastPOSTPath, "/v1/payment_methods/paypal_accounts")
+    }
+
+    @MainActor
+    func testHandleReturn_whenCanceled_doesNotResetConnections() async {
+        let returnURL = URL(string: "bar://onetouch/v1/cancel?token=hermes_token")!
+
+        _ = try? await payPalClient.handleReturn(returnURL, paymentType: .checkout)
+
+        XCTAssertEqual(mockAPIClient.resetConnectionsCallCount, 0)
+    }
+
+    @MainActor
     func testHandleBrowserSwitchReturn_whenBrowserSwitchHasInvalidReturnURL_callsBackWithError() async {
         let returnURL = URL(string: "bar://onetouch/v1/invalid")!
 
