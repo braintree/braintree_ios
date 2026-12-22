@@ -290,7 +290,9 @@ import BraintreeDataCollector
         defer { endBackgroundTaskIfNeeded() }
 
         let tokenizationTask = Task {
-            try await apiClient.post("/v1/payment_methods/paypal_accounts", parameters: encodableParams)
+            // Pooled connections can go stale while the app is backgrounded in the PayPal app, causing -1005 errors
+            await apiClient.resetConnections()
+            return try await apiClient.post("/v1/payment_methods/paypal_accounts", parameters: encodableParams)
         }
         cancellableTokenizationTask = tokenizationTask
 

@@ -395,6 +395,56 @@ class BTVenmoClient_Tests: XCTestCase {
         XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(BTVenmoAnalytics.queryPaymentContextSucceeded))
     }
 
+    func testTokenizeVenmoAccount_whenReturnURLContainsPaymentContextID_resetsConnectionsBeforeQuery() {
+        let fakeApplication = FakeApplication()
+        venmoClient.application = fakeApplication
+        venmoClient.bundle = FakeBundle()
+
+        let appSwitchExpectation = expectation(description: "App switch initiated")
+        fakeApplication.onOpenURL = { appSwitchExpectation.fulfill() }
+
+        let callbackExpectation = expectation(description: "Callback")
+        venmoClient.tokenize(venmoRequest) { _, _ in
+            callbackExpectation.fulfill()
+        }
+
+        wait(for: [appSwitchExpectation], timeout: 1)
+
+        mockAPIClient.cannedResponseBody = BTJSON(value: [
+            "data": ["node": ["paymentMethodId": "fake-venmo-nonce", "userName": "fake-venmo-username"]]
+        ])
+        BTVenmoClient.handleReturnURL(URL(string: "scheme://x-callback-url/vzero/auth/venmo/success?resource_id=12345")!)
+
+        wait(for: [callbackExpectation], timeout: 2)
+
+        XCTAssertEqual(mockAPIClient.resetConnectionsCallCount, 1)
+    }
+
+    func testTokenizeVenmoAccount_whenReturnURLContainsNonce_andNoVaultRequest_makesNoNetworkCall_doesNotResetConnections() {
+        let fakeApplication = FakeApplication()
+        venmoClient.application = fakeApplication
+        venmoClient.bundle = FakeBundle()
+
+        let appSwitchExpectation = expectation(description: "App switch initiated")
+        fakeApplication.onOpenURL = { appSwitchExpectation.fulfill() }
+
+        let callbackExpectation = expectation(description: "Callback")
+        venmoClient.tokenize(venmoRequest) { venmoAccount, _ in
+            XCTAssertEqual(venmoAccount?.nonce, "fake-venmo-nonce")
+            callbackExpectation.fulfill()
+        }
+
+        wait(for: [appSwitchExpectation], timeout: 1)
+
+        BTVenmoClient.handleReturnURL(
+            URL(string: "scheme://x-callback-url/vzero/auth/venmo/success?paymentMethodNonce=fake-venmo-nonce&username=fake-venmo-username")!
+        )
+
+        wait(for: [callbackExpectation], timeout: 2)
+
+        XCTAssertEqual(mockAPIClient.resetConnectionsCallCount, 0)
+    }
+
     func testTokenizeVenmoAccount_whenReturnURLContainsPaymentContextID_andFetchPaymentContextFails_returnsError() {
         let fakeApplication = FakeApplication()
         venmoClient.application = fakeApplication
@@ -1021,6 +1071,25 @@ class BTVenmoClient_Tests: XCTestCase {
         XCTAssertEqual(vaultedNonce.nonce, "vaulted-venmo-nonce")
         XCTAssertEqual(vaultedNonce.username, "venmojoe")
         XCTAssertTrue(vaultedNonce.isDefault)
+    }
+
+    func testVaultAsync_resetsConnectionsBeforePosting() async throws {
+        mockAPIClient.authorization = try! BTClientToken(clientToken: TestClientTokenFactory.validClientToken)
+        mockAPIClient.cannedResponseBody = BTJSON(value: [
+            "venmoAccounts": [[
+                "type": "VenmoAccount",
+                "nonce": "vaulted-venmo-nonce",
+                "description": "VenmoAccount",
+                "consumed": false,
+                "default": true,
+                "details": ["username": "venmojoe"]
+            ] as [String: Any]]
+        ])
+
+        _ = try await venmoClient.vault("fake-nonce")
+
+        XCTAssertEqual(mockAPIClient.resetConnectionsCallCount, 1)
+        XCTAssertEqual(mockAPIClient.lastPOSTPath, "v1/payment_methods/venmo_accounts")
     }
     
     func testVaultAsync_whenAPICallFails_throwsError() async {

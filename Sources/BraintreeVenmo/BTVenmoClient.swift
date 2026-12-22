@@ -286,6 +286,8 @@ import BraintreeCore
     @MainActor
     private func handlePaymentContextSuccess(_ returnURL: BTVenmoAppSwitchReturnURL) {
         Task {
+            // Pooled connections can go stale while the app is backgrounded in the Venmo app, causing -1005 errors
+            await apiClient.resetConnections()
             do {
                 apiClient.sendAnalyticsEvent(
                     BTVenmoAnalytics.queryPaymentContextStarted,
@@ -384,6 +386,9 @@ import BraintreeCore
     // MARK: - Vaulting Methods
 
     func vault(_ nonce: String) async throws -> BTVenmoAccountNonce {
+        // Pooled connections can go stale while the app is backgrounded in the Venmo app, causing -1005 errors
+        await apiClient.resetConnections()
+
         let parameters = VenmoAccountsPOSTBody(nonce: nonce)
 
         let (body, _) = try await apiClient.post("v1/payment_methods/venmo_accounts", parameters: parameters)
