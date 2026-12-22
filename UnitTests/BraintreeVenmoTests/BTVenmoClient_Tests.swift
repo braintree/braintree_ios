@@ -420,7 +420,7 @@ class BTVenmoClient_Tests: XCTestCase {
         XCTAssertEqual(mockAPIClient.resetConnectionsCallCount, 1)
     }
 
-    func testTokenizeVenmoAccount_whenReturnURLContainsNonce_andNotVaulting_doesNotResetConnections() {
+    func testTokenizeVenmoAccount_whenReturnURLContainsNonce_andNoVaultRequest_makesNoNetworkCall_doesNotResetConnections() {
         let fakeApplication = FakeApplication()
         venmoClient.application = fakeApplication
         venmoClient.bundle = FakeBundle()
