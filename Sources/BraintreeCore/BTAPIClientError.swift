@@ -1,27 +1,39 @@
 import Foundation
 
-///  Error codes associated with a API Client.
+/// Errors associated with `BTAPIClient`.
 public enum BTAPIClientError: Error, CustomNSError, LocalizedError, Equatable {
 
-    /// 0. Configuration fetch failed
+    /// The configuration could not be fetched.
+    ///
+    /// Error code `0`.
     case configurationUnavailable
 
-    /// 1. Not authorized
+    /// The operation requires a client token, but a tokenization key was provided.
+    ///
+    /// Error code `1`.
     case notAuthorized
 
-    /// 2. Deallocated BTAPIClient
+    /// The `BTAPIClient` was deallocated before the request completed.
+    ///
+    /// Error code `2`.
     case deallocated
     
-    /// 3. Failed to base64 encode an authorizationFingerprint or tokenizationKey, when used as a cacheKey
+    /// Failed to base64 encode an authorizationFingerprint or tokenizationKey, when used as a cacheKey.
+    ///
+    /// Error code `3`.
     case failedBase64Encoding
     
-    /// 4. Invalid authorization
+    /// The authorization string is neither a valid client token nor a valid tokenization key.
+    ///
+    /// Error code `4`.
     case invalidAuthorization(String)
 
+    /// The error domain for ``BTAPIClientError``.
     public static var errorDomain: String {
         "com.braintreepayments.BTAPIClientErrorDomain"
     }
 
+    /// The numeric error code for this error.
     public var errorCode: Int {
         switch self {
         case .configurationUnavailable:
@@ -37,6 +49,7 @@ public enum BTAPIClientError: Error, CustomNSError, LocalizedError, Equatable {
         }
     }
 
+    /// A localized description of the error.
     public var errorDescription: String? {
         switch self {
         case .configurationUnavailable:
