@@ -1,35 +1,63 @@
 import Foundation
 
 // swiftlint:disable identifier_name
-///  A locale code to use for a transaction.
+/// A locale code to use for a transaction.
 @objc public enum BTPayPalLocaleCode: Int {
+    /// No locale code; PayPal chooses the locale.
     case none
+    /// Danish (Denmark).
     case da_DK
+    /// German (Germany).
     case de_DE
+    /// English (Australia).
     case en_AU
+    /// English (United Kingdom).
     case en_GB
+    /// English (United States).
     case en_US
+    /// Spanish (Spain).
     case es_ES
+    /// Spanish (international, including Latin America).
     case es_XC
+    /// French (Canada).
     case fr_CA
+    /// French (France).
     case fr_FR
+    /// French (international).
     case fr_XC
+    /// Indonesian (Indonesia).
     case id_ID
+    /// Italian (Italy).
     case it_IT
+    /// Japanese (Japan).
     case ja_JP
+    /// Korean (South Korea).
     case ko_KR
+    /// Dutch (Netherlands).
     case nl_NL
+    /// Norwegian (Norway).
     case no_NO
+    /// Polish (Poland).
     case pl_PL
+    /// Portuguese (Brazil).
     case pt_BR
+    /// Portuguese (Portugal).
     case pt_PT
+    /// Russian (Russia).
     case ru_RU
+    /// Swedish (Sweden).
     case sv_SE
+    /// Thai (Thailand).
     case th_TH
+    /// Turkish (Turkey).
     case tr_TR
+    /// Chinese (China).
     case zh_CN
+    /// Chinese (Hong Kong).
     case zh_HK
+    /// Chinese (Taiwan).
     case zh_TW
+    /// Chinese (international).
     case zh_XC
     // swiftlint:enable identifier_name
 
