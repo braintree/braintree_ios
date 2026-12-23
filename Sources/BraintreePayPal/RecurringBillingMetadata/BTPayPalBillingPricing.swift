@@ -7,8 +7,11 @@ public struct BTPayPalBillingPricing: Encodable {
     
     /// Recurring Billing Agreement pricing model types.
     public enum PricingModel: String, Encodable {
+        /// The amount is fixed.
         case fixed = "FIXED"
+        /// The amount varies.
         case variable = "VARIABLE"
+        /// The balance is reloaded automatically when it falls below a threshold.
         case autoReload = "AUTO_RELOAD"
     }
     

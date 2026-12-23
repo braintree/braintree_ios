@@ -1,60 +1,94 @@
 import Foundation
 
-/// Error codes associated with PayPal.
+/// Errors associated with PayPal.
 public enum BTPayPalError: Error, CustomNSError, LocalizedError, Equatable {
 
-    /// 0. PayPal is disabled in configuration
+    /// PayPal is disabled in the Braintree configuration.
+    ///
+    /// Error code `0`.
     case disabled
 
-    /// 1. Payment flow was canceled, typically initiated by the user when exiting early from the flow.
+    /// The payment flow was canceled, typically by the user exiting the flow early.
+    ///
+    /// Error code `1`.
     case canceled
 
-    /// 2. Failed to fetch Braintree configuration
+    /// The Braintree configuration could not be fetched.
+    ///
+    /// Error code `2`.
     case fetchConfigurationFailed
 
-    /// 3. HTTP POST request returned an error
+    /// An HTTP POST request returned an error.
+    ///
+    /// Error code `3`.
     case httpPostRequestError([String: Any])
 
-    /// 4. The web approval URL, web redirect URL, PayPal native app approval URL is invalid
+    /// The web approval URL, web redirect URL or PayPal native app approval URL is invalid.
+    ///
+    /// Error code `4`.
     case invalidURL(String)
 
-    /// 5. The ASWebAuthenticationSession URL is invalid
+    /// The `ASWebAuthenticationSession` URL is invalid.
+    ///
+    /// Error code `5`.
     case asWebAuthenticationSessionURLInvalid(String)
 
-    /// 6. The URL action is invalid
+    /// The URL action did not contain a valid URL.
+    ///
+    /// Error code `6`.
     case invalidURLAction
 
-    /// 7. Unable to create BTPayPalAccountNonce
+    /// A `BTPayPalAccountNonce` could not be created from the response.
+    ///
+    /// Error code `7`.
     case failedToCreateNonce
     
-    /// 8. ASWebAuthentication error
+    /// `ASWebAuthenticationSession` failed with an underlying error.
+    ///
+    /// Error code `8`.
     case webSessionError(Error)
 
-    /// 9. Deallocated BTPayPalClient
+    /// The `BTPayPalClient` was deallocated before the request completed.
+    ///
+    /// Error code `9`.
     case deallocated
 
-    /// 10. The App Switch return URL did not contain the cancel or success path.
+    /// The app switch return URL did not contain the cancel or success path.
+    ///
+    /// Error code `10`.
     case appSwitchReturnURLPathInvalid
 
-    /// 11. App Switch could not complete
+    /// The app switch to the PayPal app could not complete.
+    ///
+    /// Error code `11`.
     case appSwitchFailed
 
-    /// 12. Missing BA Token for App Switch
+    /// The billing agreement (BA) token is missing for the app switch.
+    ///
+    /// Error code `12`.
     case missingBAToken
 
-    /// 13. Missing PayPal Request
+    /// The PayPal request is missing or invalid.
+    ///
+    /// Error code `13`.
     case missingPayPalRequest
     
-    /// 14. Missing EC Token for App Switch
+    /// The express checkout (EC) token is missing for the app switch.
+    ///
+    /// Error code `14`.
     case missingECToken
 
-    /// 15. The background task wrapping the handle return tokenization request expired
+    /// The background task wrapping the return-URL tokenization request expired.
+    ///
+    /// Error code `15`.
     case returnBackgroundTaskExpired
 
+    /// The error domain for ``BTPayPalError``.
     public static var errorDomain: String {
         "com.braintreepayments.BTPayPalErrorDomain"
     }
 
+    /// The numeric error code for this error.
     public var errorCode: Int {
         switch self {
         case .disabled:
@@ -92,6 +126,7 @@ public enum BTPayPalError: Error, CustomNSError, LocalizedError, Equatable {
         }
     }
 
+    /// A localized description of the error.
     public var errorDescription: String? {
         switch self {
         case .disabled:
@@ -135,6 +170,7 @@ public enum BTPayPalError: Error, CustomNSError, LocalizedError, Equatable {
 
     // MARK: - Equatable Conformance
 
+    /// Two errors are equal when they have the same error code.
     public static func == (lhs: BTPayPalError, rhs: BTPayPalError) -> Bool {
         lhs.errorCode == rhs.errorCode
     }

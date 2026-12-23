@@ -7,6 +7,9 @@ import BraintreeDataCollector
 #endif
 
 // swiftlint:disable type_body_length file_length
+/// Used to process PayPal payments, in both the Checkout and Vault flows.
+///
+/// Create a client with your client token or tokenization key, then call `tokenize` with a ``BTPayPalCheckoutRequest`` or ``BTPayPalVaultRequest``.
 @objc public class BTPayPalClient: BTWebAuthenticationSessionClient {
     
     // MARK: - Internal Properties
