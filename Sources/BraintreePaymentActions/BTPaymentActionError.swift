@@ -33,6 +33,14 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
     /// went wrong, for support.
     case threeDSecureFailed(String)
 
+    /// 7. A Payment Action's version went backwards between two fetches, which should never happen and
+    /// indicates a stale or out-of-order response. Not thrown yet: `version` is an opaque string, so the SDK
+    /// can't tell whether it went backwards.
+    ///
+    /// TODO: Throw this again from a `clientVersion` check once the backend confirms the type and ordering
+    /// guarantee of `clientVersion`, or remove the case.
+    case versionAnomaly
+
     public static var errorDomain: String {
         "com.braintreepayments.BTPaymentActionErrorDomain"
     }
@@ -53,6 +61,8 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
             return 5
         case .threeDSecureFailed:
             return 6
+        case .versionAnomaly:
+            return 7
         }
     }
 
@@ -72,6 +82,8 @@ public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatabl
             return "The 3D Secure challenge did not finish within the expected time."
         case .threeDSecureFailed(let reason):
             return "3D Secure failed: \(reason)"
+        case .versionAnomaly:
+            return "Payment Action version decreased between fetches."
         }
     }
 
