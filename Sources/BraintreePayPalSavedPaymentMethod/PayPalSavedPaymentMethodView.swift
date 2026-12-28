@@ -172,6 +172,8 @@ public struct PayPalSavedPaymentMethodView: View {
             EditFIRow(content: .instrument(summary), style: style, onEdit: editTapped)
         case let .displayOnly(email, isEditable):
             EditFIRow(content: .displayOnly(email: email, isEditable: isEditable), style: style, onEdit: editTapped)
+        case .addInstrumentRequired:
+            EditFIRow(content: .addInstrumentRequired, style: style, onEdit: editTapped)
         case .brandOnly:
             EditFIRow(content: .brandOnly, style: style, onEdit: editTapped)
         }
@@ -350,6 +352,7 @@ struct PayPalSavedPaymentMethodView_Previews: PreviewProvider {
                 preview("Instrument — no image (fallback glyph)", .instrument(bank))
                 preview("Instrument — truncation", .instrument(longLabel))
                 preview("Display-only (email)", .displayOnly(email: "buyer@example.com", isEditable: true))
+                preview("Add a card", .addInstrumentRequired)
                 preview("Brand only", .brandOnly)
                 preview("Bordered container", .instrument(mastercard), style: borderedStyle)
             }

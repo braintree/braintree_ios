@@ -8,12 +8,14 @@ import UIKit
 /// - `.instrument` — the art PayPal returns, then `••1234` for a regular card or bank account and
 ///   the label for anything else (PayPal Credit, PayPal balance, Pay in 4, ...), plus the edit pencil
 /// - `.displayOnly` — buyer email + edit pencil (no-FI-but-email fallback)
+/// - `.addInstrumentRequired` — a warning icon and "To continue, add a card", which opens the edit flow
 /// - `.brandOnly` — PayPal brand mark only, when there is no FI or email to show
 struct EditFIRow: View {
 
     enum Content: Equatable {
         case instrument(PayPalSavedPaymentMethod)
         case displayOnly(email: String, isEditable: Bool)
+        case addInstrumentRequired
         case brandOnly
     }
 
@@ -31,6 +33,10 @@ struct EditFIRow: View {
     }
 
     private var fiFont: Font {
+        fiFont(weight: .regular)
+    }
+
+    private func fiFont(weight: Font.Weight) -> Font {
         PayPalSavedPaymentMethodFont.font(
             size: EditFIStyleGuard.fontSize(
                 style.container?.fundingInstrument?.textFontSize,
@@ -38,7 +44,8 @@ struct EditFIRow: View {
                 default: EditFIStyleDefaultConstants.fundingInstrumentTextFontSize
             ),
             dynamicTypeSize: dynamicTypeSize,
-            name: style.componentAppearance?.fontName
+            name: style.componentAppearance?.fontName,
+            weight: weight
         )
     }
 
@@ -150,9 +157,20 @@ struct EditFIRow: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(emailAccessibilityLabel(email))
             }
+        case .addInstrumentRequired:
+            editable(label: addInstrumentAccessibilityLabel, growsToRowHeight: growsTapAreaToRowHeight) {
+                fiPill(background: EditFIStyleDefaultConstants.addInstrumentBackgroundColor) {
+                    AddInstrumentPrompt(font: fiFont, actionFont: fiFont(weight: .medium), textColor: pillContentColor)
+                }
+            }
         case .brandOnly:
             EmptyView()
         }
+    }
+
+    /// Names PayPal when the brand mark is hidden, like `fiAccessibilityLabel`. Internal for testing.
+    var addInstrumentAccessibilityLabel: String {
+        showsBrandMark ? AddInstrumentPrompt.text : "PayPal, \(AddInstrumentPrompt.text)"
     }
 
     /// The whole pill is the tap target, not just the pencil: a 20pt glyph is well under the 44pt
@@ -204,17 +222,18 @@ struct EditFIRow: View {
         PayPalBrandCluster(style: style)
     }
 
-    /// The rounded pill wrapping the FI content + edit pencil. Fixed values — not merchant-configurable.
-    private func fiPill<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    /// The rounded pill wrapping the FI content + edit pencil, or the add-card prompt. Fixed, not merchant-configurable.
+    private func fiPill<Content: View>(
+        background: UIColor = EditFIStyleDefaultConstants.fundingInstrumentBackgroundColor,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
         content()
             .padding(.horizontal, EditFIStyleDefaultConstants.fundingInstrumentHorizontalPadding)
             .padding(.vertical, EditFIStyleDefaultConstants.fundingInstrumentVerticalPadding)
-            .background(pillBackground)
-    }
-
-    private var pillBackground: some View {
-        RoundedRectangle(cornerRadius: EditFIStyleDefaultConstants.fundingInstrumentCornerRadius)
-            .fill(Color(uiColor: EditFIStyleDefaultConstants.fundingInstrumentBackgroundColor))
+            .background(
+                RoundedRectangle(cornerRadius: EditFIStyleDefaultConstants.fundingInstrumentCornerRadius)
+                    .fill(Color(uiColor: background))
+            )
     }
 
     /// The FI art. While it loads the frame stays blank so the glyph doesn't flash before the art arrives.
@@ -309,5 +328,54 @@ struct EditFIRow: View {
             return nil
         }
         return summary.type == .bank ? "BankFundingIcon" : "CardFundingIcon"
+    }
+}
+
+// MARK: - AddInstrumentPrompt
+
+/// The warning icon and "To continue, add a card", shown when the buyer must add a funding instrument.
+struct AddInstrumentPrompt: View {
+
+    /// Hardcoded in English: PayPal returns only an error code for this state, not the text.
+    static let prompt = "To continue, "
+    static let action = "add a card"
+    static let text = prompt + action
+
+    let font: Font
+    let actionFont: Font
+    let textColor: Color
+
+    // MARK: - Body
+
+    var body: some View {
+        HStack(spacing: EditFIStyleDefaultConstants.addInstrumentIconSpacing) {
+            Image("AddInstrumentWarning", bundle: .payPalSavedPaymentMethod)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(
+                    width: EditFIStyleDefaultConstants.addInstrumentIconSide,
+                    height: EditFIStyleDefaultConstants.addInstrumentIconSide
+                )
+                .foregroundColor(Color(uiColor: EditFIStyleDefaultConstants.addInstrumentIconColor))
+            // Wraps rather than truncates at large text sizes, so the action stays readable.
+            Text(message)
+                .foregroundColor(textColor)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: - Internal Properties
+
+    /// "add a card" is underlined in a medium weight, like the "Learn more" link. Internal for testing.
+    var message: AttributedString {
+        var prompt = AttributedString(Self.prompt)
+        prompt.font = font
+
+        var action = AttributedString(Self.action)
+        action.font = actionFont
+        action.underlineStyle = .single
+
+        return prompt + action
     }
 }

@@ -24,6 +24,11 @@ final class PayPalSavedPaymentMethodClient {
     /// linked with PayPal's own events. Created once because the view model, and so this client, lives for one render.
     let buttonSessionID = UUID().uuidString.replacingOccurrences(of: "-", with: "")
 
+    // MARK: - Private Properties
+
+    /// PayPal's reason when the buyer's billing agreement has no funding instrument it can charge.
+    private static let addInstrumentRequiredReason = "ADD_INSTRUMENT_REQUIRED"
+
     // MARK: - Initializer
 
     /// Creates a `PayPalSavedPaymentMethodClient`
@@ -100,6 +105,15 @@ final class PayPalSavedPaymentMethodClient {
         return summary
     }
 
+    /// Whether a `fetchPaymentMethod` error means the buyer must add a funding instrument before PayPal can charge them.
+    /// PayPal's reason is the GraphQL error message, which is kept in the error's JSON body.
+    static func isAddInstrumentRequired(_ error: Error) -> Bool {
+        guard let body = (error as NSError).userInfo[BTCoreConstants.jsonResponseBodyKey] as? BTJSON else {
+            return false
+        }
+        return errorMessages(in: body).contains(addInstrumentRequiredReason)
+    }
+
     /// Fetches the PayPal Pay Later message to display alongside the funding instrument.
     /// - Parameters:
     ///   - amount: The order amount the message is calculated from, for example `"55.00"`.
@@ -149,6 +163,18 @@ final class PayPalSavedPaymentMethodClient {
     }
 
     // MARK: - Private Methods
+
+    /// The top-level message and every field error's message, including nested ones.
+    private static func errorMessages(in body: BTJSON) -> [String] {
+        let topLevel = body["error"]["message"].asString().map { [$0] } ?? []
+        return topLevel + fieldErrorMessages(in: body["fieldErrors"])
+    }
+
+    private static func fieldErrorMessages(in fieldErrors: BTJSON) -> [String] {
+        (fieldErrors.asArray() ?? []).flatMap { fieldError in
+            (fieldError["message"].asString().map { [$0] } ?? []) + fieldErrorMessages(in: fieldError["fieldErrors"])
+        }
+    }
 
     private func validateClientToken() throws {
         guard apiClient.authorization.type == .clientToken else {

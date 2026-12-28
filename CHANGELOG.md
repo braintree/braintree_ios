@@ -5,6 +5,7 @@
     * Send the `edit_billing_agreement_jwt` sourced from the client token for the PayPal Edit FI beta flow
 * BraintreePayPalSavedPaymentMethod
     * Add `PayPalSavedPaymentMethodView` (beta) to show a returning buyer's saved PayPal funding instrument at checkout and let them change it
+    * Show "To continue, add a card" in `PayPalSavedPaymentMethodView` when the buyer's PayPal account has no funding instrument that can be charged
 * Remove CocoaPods support -- `Braintree.podspec` has been deleted and CocoaPods integration artifacts removed from the SDK, please migrate to a supported package manager
 * Fix `Braintree_Static.xcframework.zip` release asset missing `BraintreeUIComponents`
 * BraintreeUIComponents

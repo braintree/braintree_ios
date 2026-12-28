@@ -166,6 +166,7 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
             .instrument(try instrument()),
             .displayOnly(email: "buyer@example.com", isEditable: true),
             .displayOnly(email: "buyer@example.com", isEditable: false),
+            .addInstrumentRequired,
             .brandOnly
         ]
 
@@ -218,6 +219,7 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
             rowHeight(row(.displayOnly(email: "buyer@example.com", isEditable: true))),
             EditFIStyleDefaultConstants.payPalLogoSide
         )
+        XCTAssertEqual(rowHeight(row(.addInstrumentRequired)), EditFIStyleDefaultConstants.payPalLogoSide)
     }
 
     /// Without the brand mark the row is only as tall as the ~28pt pill and must stay that way.
@@ -263,6 +265,28 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
         let host = HostedRow(row, width: width)
         defer { host.tearDown() }
         return host.height
+    }
+
+    // MARK: - Add instrument required
+
+    func testAddInstrumentMessage_underlinesOnlyTheAction() {
+        let message = AddInstrumentPrompt(font: .body, actionFont: .body.weight(.medium), textColor: .black).message
+
+        XCTAssertEqual(String(message.characters), "To continue, add a card")
+        for run in message.runs {
+            let text = String(message[run.range].characters)
+            XCTAssertEqual(run.underlineStyle, text == "add a card" ? .single : nil, text)
+        }
+    }
+
+    func testAddInstrumentAccessibilityLabel_namesPayPalOnlyWhenTheBrandMarkIsHidden() {
+        let hiddenBrand = PayPalSavedPaymentMethodViewStyle(showPayPalLogo: false, showPayPalLabel: false)
+
+        XCTAssertEqual(row(.addInstrumentRequired).addInstrumentAccessibilityLabel, "To continue, add a card")
+        XCTAssertEqual(
+            EditFIRow(content: .addInstrumentRequired, style: hiddenBrand, onEdit: {}).addInstrumentAccessibilityLabel,
+            "PayPal, To continue, add a card"
+        )
     }
 }
 

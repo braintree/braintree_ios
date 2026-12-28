@@ -26,6 +26,9 @@ final class PayPalSavedPaymentMethodViewModel: ObservableObject {
         case instrument(PayPalSavedPaymentMethod)
         /// PayPal has no FI to show, but knows the buyer's email; `isEditable` says whether the buyer can change the FI.
         case displayOnly(email: String, isEditable: Bool)
+        /// The buyer's billing agreement is valid, but PayPal has no funding instrument it can charge, so the
+        /// buyer is asked to add one ("To continue, add a card") through the edit flow.
+        case addInstrumentRequired
         /// PayPal can't show an FI or an email (a failed fetch, an empty response, or a failed refresh after an
         /// edit), so only the PayPal brand mark is shown.
         case brandOnly
@@ -94,7 +97,7 @@ final class PayPalSavedPaymentMethodViewModel: ObservableObject {
             return true
         case .displayOnly(_, let isEditable):
             return isEditable
-        case .brandOnly:
+        case .addInstrumentRequired, .brandOnly:
             return false
         }
     }
@@ -333,6 +336,8 @@ final class PayPalSavedPaymentMethodViewModel: ObservableObject {
             (shownContent, renderedEditTag) = (.fundingInstrument, true)
         case .displayOnly(_, let isEditable):
             (shownContent, renderedEditTag) = (.emailOnly, isEditable)
+        case .addInstrumentRequired:
+            (shownContent, renderedEditTag) = (.addInstrumentRequired, true)
         case .brandOnly:
             shownContent = style.showPayPalLogo || style.showPayPalLabel ? .brandOnly : .hidden
             renderedEditTag = false
@@ -391,6 +396,9 @@ final class PayPalSavedPaymentMethodViewModel: ObservableObject {
                 merchantAccountID: request.merchantAccountID
             )
             state = Self.state(from: summary)
+        } catch let error where PayPalSavedPaymentMethodClient.isAddInstrumentRequired(error) {
+            // Not a failure: PayPal is telling us what to show.
+            state = .addInstrumentRequired
         } catch {
             guard fiState == .loading else { return }
             state = .brandOnly
@@ -508,6 +516,8 @@ final class PayPalSavedPaymentMethodViewModel: ObservableObject {
                 merchantAccountID: request.merchantAccountID
             )
             state = Self.state(from: summary)
+        } catch let error where PayPalSavedPaymentMethodClient.isAddInstrumentRequired(error) {
+            state = .addInstrumentRequired
         } catch {
             state = .brandOnly
             failure = error

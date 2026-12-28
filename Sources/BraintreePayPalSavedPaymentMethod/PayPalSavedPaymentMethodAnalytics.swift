@@ -32,6 +32,7 @@ enum PayPalSavedPaymentMethodAnalytics {
         case fundingInstrument = "funding_instrument"
         case emailOnly = "email_only"
         case brandOnly = "brand_only"
+        case addInstrumentRequired = "add_instrument_required"
         case hidden
     }
 }

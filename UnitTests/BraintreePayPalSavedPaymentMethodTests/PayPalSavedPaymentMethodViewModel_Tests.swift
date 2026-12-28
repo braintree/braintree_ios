@@ -717,6 +717,60 @@ final class PayPalSavedPaymentMethodViewModel_Tests: XCTestCase {
         XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(PayPalSavedPaymentMethodAnalytics.fundingInstrumentPresented))
     }
 
+    // MARK: - Add instrument required
+
+    func testOnAppear_whenPayPalAsksToAddAnInstrument_showsTheAddCardPromptWithoutPayLaterOrAFailure() async throws {
+        mockAPIClient.cannedResponseError = try BraintreeGraphQLError.make(
+            reason: "ADD_INSTRUMENT_REQUIRED",
+            inputPath: ["input"]
+        ) as NSError
+        let sut = makeSUT()
+
+        sut.onAppear(request: makeRequest(), showCreditMessaging: true)
+        await settle(sut)
+
+        XCTAssertEqual(sut.fiState, .addInstrumentRequired)
+        XCTAssertFalse(sut.showsCreditMessaging)
+        XCTAssertNil(sut.visibleCreditMessage)
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(PayPalSavedPaymentMethodAnalytics.fundingInstrumentFailed))
+    }
+
+    func testFIDidRender_whenTheAddCardPromptShows_sendsItAsTheShownContentWithTheEditTag() async throws {
+        mockAPIClient.cannedResponseError = try BraintreeGraphQLError.make(
+            reason: "ADD_INSTRUMENT_REQUIRED",
+            inputPath: ["input"]
+        ) as NSError
+        let sut = makeSUT()
+        sut.onAppear(request: makeRequest(), showCreditMessaging: false)
+        await settle(sut)
+
+        sut.fiDidRender(style: PayPalSavedPaymentMethodViewStyle())
+
+        let render = try XCTUnwrap(mockAPIClient.postedAnalyticsEventTags[PayPalSavedPaymentMethodAnalytics.renderPresented])
+        XCTAssertEqual(render.shownContent, "add_instrument_required")
+        XCTAssertEqual(render.renderedEditTag, true)
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(PayPalSavedPaymentMethodAnalytics.fundingInstrumentPresented))
+    }
+
+    /// Unlike a failed refetch, which keeps what is shown, PayPal asking for an instrument replaces it: the FI on
+    /// screen can no longer be charged.
+    func testOnAppear_whenARefetchAsksToAddAnInstrument_replacesTheFIShown() async throws {
+        mockAPIClient.cannedResponseBody = Self.instrumentResponse()
+        let sut = makeSUT()
+        sut.onAppear(request: makeRequest(), showCreditMessaging: false)
+        await settle(sut)
+
+        mockAPIClient.cannedResponseBody = nil
+        mockAPIClient.cannedResponseError = try BraintreeGraphQLError.make(
+            reason: "ADD_INSTRUMENT_REQUIRED",
+            inputPath: ["input"]
+        ) as NSError
+        sut.onAppear(request: makeRequest(), showCreditMessaging: false)
+        await settle(sut)
+
+        XCTAssertEqual(sut.fiState, .addInstrumentRequired)
+    }
+
     func testFIDidRender_whileLoading_sendsNoEvent() {
         let sut = makeSUT()
 
