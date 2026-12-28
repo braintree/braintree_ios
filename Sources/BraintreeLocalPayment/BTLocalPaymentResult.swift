@@ -1,6 +1,7 @@
 import Foundation
 import BraintreeCore
 
+/// Contains information about a tokenized local payment.
 @objcMembers public class BTLocalPaymentResult: NSObject {
     
     /// The billing address.

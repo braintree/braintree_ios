@@ -6,6 +6,9 @@ import BraintreeCore
 import BraintreeDataCollector
 #endif
 
+/// Used to process local payment methods.
+///
+/// Use `BTLocalPaymentClient` to start a payment flow from a ``BTLocalPaymentRequest`` and receive a ``BTLocalPaymentResult``.
 @objcMembers public class BTLocalPaymentClient: BTWebAuthenticationSessionClient {
 
     // MARK: - Internal Properties

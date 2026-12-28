@@ -1,43 +1,67 @@
 import Foundation
 
-/// Error codes associated with Payment Flow
+/// Errors associated with local payments.
 public enum BTLocalPaymentError: Error, CustomNSError, LocalizedError, Equatable {
 
-    /// 0. Unknown error
+    /// Unknown error.
+    ///
+    /// Error code `0`.
     case unknown
 
-    /// 1. Local Payments are disabled in configuration
+    /// Local Payments are disabled in the Braintree configuration.
+    ///
+    /// Error code `1`.
     case disabled
-    
-    /// 2. UIApplication failed to switch to browser
+
+    /// `UIApplication` failed to switch to the browser.
+    ///
+    /// Error code `2`.
     case appSwitchFailed
-    
-    /// 3. Braintree SDK is integrated incorrectly
+
+    /// The Braintree SDK is integrated incorrectly, such as a `nil` `localPaymentFlowDelegate` on the ``BTLocalPaymentRequest``.
+    ///
+    /// Error code `3`.
     case integration
-    
-    /// 4. No payment flow account data returned
+
+    /// No payment flow account data was returned.
+    ///
+    /// Error code `4`.
     case noAccountData
-    
-    /// 5. Payment flow was canceled, typically initiated by the user when exiting early from the flow
+
+    /// The payment flow was canceled, typically by the customer exiting early from the flow. The associated value is the payment type.
+    ///
+    /// Error code `5`.
     case canceled(String)
 
-    /// 6. Missing nonce value in account response
+    /// The account response is missing a nonce value.
+    ///
+    /// Error code `6`.
     case failedToCreateNonce
-    
-    /// 7. Failed to fetch Braintree configuration
+
+    /// Failed to fetch the Braintree configuration.
+    ///
+    /// Error code `7`.
     case fetchConfigurationFailed
-    
-    /// 8. No URL found to display for payment authorization
+
+    /// No URL was found to display for payment authorization.
+    ///
+    /// Error code `8`.
     case missingRedirectURL
-    
-    /// 9. No URL was returned via the ASWebAuthenticationSession completion callback
+
+    /// No URL was returned by the `ASWebAuthenticationSession` completion callback.
+    ///
+    /// Error code `9`.
     case missingReturnURL
 
-    /// 10. ASWebAuthentication error
+    /// The `ASWebAuthenticationSession` failed. The associated value is the underlying error.
+    ///
+    /// Error code `10`.
     case webSessionError(Error)
 
+    /// The error domain for ``BTLocalPaymentError``.
     public static var errorDomain = "com.braintreepayments.BTLocalPaymentErrorDomain"
 
+    /// The numeric error code for this error.
     public var errorCode: Int {
         switch self {
         case .unknown:
@@ -65,6 +89,7 @@ public enum BTLocalPaymentError: Error, CustomNSError, LocalizedError, Equatable
         }
     }
 
+    /// A localized description of the error.
     public var errorDescription: String {
         switch self {
         case .unknown:
@@ -94,6 +119,7 @@ public enum BTLocalPaymentError: Error, CustomNSError, LocalizedError, Equatable
 
     // MARK: - Equatable Conformance
 
+    /// Returns `true` if both errors have the same error code. Associated values are not compared.
     public static func == (lhs: BTLocalPaymentError, rhs: BTLocalPaymentError) -> Bool {
         lhs.errorCode == rhs.errorCode
     }
