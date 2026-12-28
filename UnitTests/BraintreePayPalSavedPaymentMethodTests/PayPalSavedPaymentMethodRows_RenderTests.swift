@@ -212,15 +212,6 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
 
     // MARK: - Tap target
 
-    /// 44pt where the row has room for it (the default 48pt logo), otherwise only as tall as the row,
-    /// so the tap area never reaches the Pay Later line and its "Learn more" link below.
-    func testMinimumTapHeight_is44ptButNeverTallerThanTheRow() {
-        XCTAssertEqual(EditFIRow.minimumTapHeight(rowHeight: 48), 44)
-        XCTAssertEqual(EditFIRow.minimumTapHeight(rowHeight: 60), 44)
-        XCTAssertEqual(EditFIRow.minimumTapHeight(rowHeight: 36), 36)
-        XCTAssertEqual(EditFIRow.minimumTapHeight(rowHeight: 0), 0)
-    }
-
     func testEditTapArea_withTheLogo_doesNotGrowTheRow() throws {
         XCTAssertEqual(rowHeight(row(.instrument(try instrument()))), EditFIStyleDefaultConstants.payPalLogoSide)
         XCTAssertEqual(
@@ -246,22 +237,69 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
         XCTAssertLessThan(height - brandMarkAndSpacing, EditFIStyleDefaultConstants.minimumTapTargetSide)
     }
 
-    /// Hosts the row in a window so the measured row height reaches the tap area, then sizes it again.
+    /// A row already on screen must shrink back when the brand mark is hidden or the text gets smaller,
+    /// rather than keeping the height its tap area had before.
+    func testEditTapArea_onScreen_letsTheRowShrinkAgain() throws {
+        let fi = try instrument()
+        let hiddenBrand = PayPalSavedPaymentMethodViewStyle(showPayPalLogo: false, showPayPalLabel: false)
+        let withLogo = EditFIRow(content: .instrument(fi), style: PayPalSavedPaymentMethodViewStyle(), onEdit: {})
+        let withoutBrand = EditFIRow(content: .instrument(fi), style: hiddenBrand, onEdit: {})
+        let pillHeight = rowHeight(withoutBrand)
+
+        let host = HostedRow(withLogo)
+        defer { host.tearDown() }
+        XCTAssertEqual(host.height, EditFIStyleDefaultConstants.payPalLogoSide)
+
+        host.show(withoutBrand)
+        XCTAssertEqual(host.height, pillHeight, "hiding the brand mark")
+
+        host.show(withoutBrand, typeSize: .xxxLarge)
+        XCTAssertGreaterThan(host.height, pillHeight)
+        host.show(withoutBrand)
+        XCTAssertEqual(host.height, pillHeight, "making the text smaller")
+    }
+
     private func rowHeight(_ row: EditFIRow, width: CGFloat = 393) -> CGFloat {
-        let host = UIHostingController(rootView: row.frame(width: width))
+        let host = HostedRow(row, width: width)
+        defer { host.tearDown() }
+        return host.height
+    }
+}
+
+/// Keeps one hosting controller on screen across updates, so the row keeps its identity and any state,
+/// like it does in an app when the merchant changes the style.
+@MainActor
+private final class HostedRow {
+
+    private let host: UIHostingController<AnyView>
+    private let window: UIWindow
+    private let width: CGFloat
+
+    init(_ row: some View, width: CGFloat = 393) {
+        self.width = width
+        host = UIHostingController(rootView: AnyView(EmptyView()))
         if #available(iOS 16.4, *) {
             host.safeAreaRegions = []
         }
-        let fitting = CGSize(width: width, height: .greatestFiniteMagnitude)
-        let window = UIWindow(frame: CGRect(origin: .zero, size: host.sizeThatFits(in: fitting)))
+        window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: 400))
         window.rootViewController = host
         window.makeKeyAndVisible()
-        defer { window.isHidden = true }
+        show(row)
+    }
 
+    var height: CGFloat {
+        host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
+    }
+
+    func show(_ row: some View, typeSize: DynamicTypeSize = .large) {
+        host.rootView = AnyView(row.dynamicTypeSize(typeSize).frame(width: width))
         for _ in 0..<2 {
             host.view.layoutIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         }
-        return host.sizeThatFits(in: fitting).height
+    }
+
+    func tearDown() {
+        window.isHidden = true
     }
 }
