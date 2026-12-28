@@ -1,156 +1,83 @@
 import Foundation
 
 ///  Error details associated with Payment Actions.
+///
+/// Network and HTTP errors from the underlying request are not wrapped; they're thrown as the standard
+/// Braintree HTTP errors.
 public enum BTPaymentActionError: Error, CustomNSError, LocalizedError, Equatable {
-    
-    /// 0. Response is missing a Payment Action id
-    case missingID
-    
-    /// 1. Response is missing a Payment Action status
-    case missingStatus
-    
-    /// 2. Failed to decode the Payment Action response
-    case decodingFailure
-    
-    /// 3. The `BTPaymentActionRequest` subclass did not override `paymentMethodParameters()`
-    case missingParameters
 
-    /// 4. `handleNextAction` was called while a previous invocation on this client was still in flight
-    case handleNextActionAlreadyInProgress
+    /// 0. The Payment Action response couldn't be used, for example it was missing its id or status, or a
+    /// next action was missing required fields. The associated value says what was wrong.
+    case invalidResponse(String)
 
-    /// 5. Reserved. A Payment Action's `version` is an opaque string, so the SDK can't tell whether it went
-    /// backwards, and no longer throws this. Kept so error codes stay stable until `clientVersion` is adopted.
-    ///
-    /// TODO: Once the backend confirms the type and ordering guarantee of `clientVersion`, either throw this
-    /// again from a `clientVersion` check or remove the case.
-    case versionAnomaly
-
-    /// 7. The Payment Actions configuration is missing the Cardinal authentication JWT needed to
-    /// configure a 3D Secure session.
-    case missingCardinalAuthenticationJWT
-
-    /// 8. A 3D Secure device data collection or challenge step was attempted while the app was not
-    /// in the foreground — Cardinal requires a foregrounded app to present its UI.
-    case foregroundRequired
-
-    /// 9. A 3D Secure challenge did not resolve within the SDK's own bounded watchdog window.
-    case cardinalChallengeTimedOut
-
-    /// 10. CardinalMobile reported a validation failure (`.error`) during the 3D Secure challenge.
-    case cardinalChallengeFailed
-
-    /// 11. CardinalMobile returned an action code this SDK version does not recognize.
-    case unrecognizedCardinalActionCode
-
-    /// 12. CardinalMobile failed to validate the Cardinal authentication JWT during session setup.
-    case cardinalSetupValidationFailed
-
-    /// 13. A 3D Secure device data collection or challenge step was requested while a previous one on
-    /// the same provider instance was still in flight.
-    case cardinalInteractionAlreadyInProgress
-
-    /// 14. A `PaymentActionThreeDSecureChallengeAction` `nextAction` arrived with no `mpiTransactionId` —
-    /// required to drive the Cardinal challenge, and not expected to be absent when a challenge is
-    /// actually required.
-    case missingMPITransactionID
-
-    /// 15. CardinalMobile reported a successful/no-action/failure action code with no `serverJWT` —
-    /// required to signal the result via `signalCustomerActionComplete`, and not expected to be
-    /// absent for those action codes.
-    case missingServerJWT
-
-    /// 16. `BTPaymentActionsClient` was created with a tokenization key — Payment Actions requires a
-    /// client token, matching the existing 3D Secure module's same requirement.
+    /// 1. `BTPaymentActionsClient` was created with a tokenization key. Payment Actions requires a client
+    /// token, matching the existing 3D Secure module's same requirement.
     case clientTokenRequired
 
-    /// 17. `submitForPaymentAction` was called while a previous `submitForPaymentAction` or
-    /// `handleNextAction` invocation on this client was still in flight.
-    case submitForPaymentActionAlreadyInProgress
+    /// 2. `submitForPaymentAction` or `handleNextAction` was called while a previous call on this client
+    /// was still in flight. Wait for the first call to finish.
+    case alreadyInProgress
+
+    /// 3. The merchant account isn't set up for 3D Secure, so the SDK can't run a 3D Secure step. Enable
+    /// 3D Secure on the merchant account.
+    case threeDSecureNotConfigured
+
+    /// 4. A 3D Secure challenge was about to be shown while the app was not in the foreground. Call again
+    /// when the app is active.
+    case foregroundRequired
+
+    /// 5. A 3D Secure challenge did not finish within the SDK's time limit.
+    case threeDSecureTimedOut
+
+    /// 6. A 3D Secure step failed for a reason the merchant can't act on. The associated value says what
+    /// went wrong, for support.
+    case threeDSecureFailed(String)
 
     public static var errorDomain: String {
         "com.braintreepayments.BTPaymentActionErrorDomain"
     }
-    
+
     public var errorCode: Int {
         switch self {
-        case .missingID:
+        case .invalidResponse:
             return 0
-        case .missingStatus:
-            return 1
-        case .decodingFailure:
-            return 2
-        case .missingParameters:
-            return 3
-        case .handleNextActionAlreadyInProgress:
-            return 4
-        case .versionAnomaly:
-            return 5
-        case .missingCardinalAuthenticationJWT:
-            return 7
-        case .foregroundRequired:
-            return 8
-        case .cardinalChallengeTimedOut:
-            return 9
-        case .cardinalChallengeFailed:
-            return 10
-        case .unrecognizedCardinalActionCode:
-            return 11
-        case .cardinalSetupValidationFailed:
-            return 12
-        case .cardinalInteractionAlreadyInProgress:
-            return 13
-        case .missingMPITransactionID:
-            return 14
-        case .missingServerJWT:
-            return 15
         case .clientTokenRequired:
-            return 16
-        case .submitForPaymentActionAlreadyInProgress:
-            return 17
+            return 1
+        case .alreadyInProgress:
+            return 2
+        case .threeDSecureNotConfigured:
+            return 3
+        case .foregroundRequired:
+            return 4
+        case .threeDSecureTimedOut:
+            return 5
+        case .threeDSecureFailed:
+            return 6
         }
     }
-    
+
     public var errorDescription: String? {
         switch self {
-        case .missingID:
-            return "Payment Action response is missing an id."
-        case .missingStatus:
-            return "Payment Action response is missing a status."
-        case .decodingFailure:
-            return "Failed to decode Payment Action response."
-        case .missingParameters:
-            return "BTPaymentActionRequest subclass did not override paymentMethodParameters()."
-        case .handleNextActionAlreadyInProgress:
-            return "handleNextAction was called while a previous invocation on this client was still in flight."
-        case .versionAnomaly:
-            return "Payment Action version decreased between fetches during handleNextAction."
-        case .missingCardinalAuthenticationJWT:
-            return "Payment Actions configuration is missing the Cardinal authentication JWT."
-        case .foregroundRequired:
-            return "A 3D Secure device data collection or challenge step requires the app to be in the foreground."
-        case .cardinalChallengeTimedOut:
-            return "The 3D Secure challenge did not resolve within the expected time."
-        case .cardinalChallengeFailed:
-            return "CardinalMobile reported a validation failure during the 3D Secure challenge."
-        case .unrecognizedCardinalActionCode:
-            return "CardinalMobile returned an action code this SDK version does not recognize."
-        case .cardinalSetupValidationFailed:
-            return "CardinalMobile failed to validate the Cardinal authentication JWT during session setup."
-        case .cardinalInteractionAlreadyInProgress:
-            return "A 3D Secure step was requested while a previous one was still in flight."
-        case .missingMPITransactionID:
-            return "The 3D Secure challenge is missing its required mpiTransactionId."
-        case .missingServerJWT:
-            return "CardinalMobile reported a validated 3D Secure challenge with no serverJWT."
+        case .invalidResponse(let reason):
+            return "The Payment Action response was invalid: \(reason)"
         case .clientTokenRequired:
             return "A client token must be used for Payment Actions integrations."
-        case .submitForPaymentActionAlreadyInProgress:
-            return "submitForPaymentAction was called while a previous invocation on this client was still in flight."
+        case .alreadyInProgress:
+            return "A Payment Actions call was made while a previous one on this client was still in flight."
+        case .threeDSecureNotConfigured:
+            return "3D Secure isn't set up for this merchant account."
+        case .foregroundRequired:
+            return "A 3D Secure challenge requires the app to be in the foreground."
+        case .threeDSecureTimedOut:
+            return "The 3D Secure challenge did not finish within the expected time."
+        case .threeDSecureFailed(let reason):
+            return "3D Secure failed: \(reason)"
         }
     }
-    
+
     // MARK: - Equatable Conformance
-    
+
+    /// Errors are equal when they are the same kind; the associated reason is only for diagnostics.
     public static func == (lhs: BTPaymentActionError, rhs: BTPaymentActionError) -> Bool {
         lhs.errorCode == rhs.errorCode
     }

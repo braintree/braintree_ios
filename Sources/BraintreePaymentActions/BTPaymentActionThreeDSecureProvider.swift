@@ -97,7 +97,7 @@ final class BTPaymentActionThreeDSecureProvider {
 
     // MARK: - Initializer
 
-    /// - Throws: `BTPaymentActionError.missingCardinalAuthenticationJWT` if `configuration` has no
+    /// - Throws: `BTPaymentActionError.threeDSecureNotConfigured` if `configuration` has no
     ///   Cardinal authentication JWT.
     /// - Parameter applicationStateProvider: defaults to `UIApplication.shared` when `nil`. Resolved
     ///   inside the initializer body, rather than as a default-argument value, since `UIApplication
@@ -111,7 +111,7 @@ final class BTPaymentActionThreeDSecureProvider {
         challengeWatchdogTimeoutNanoseconds: UInt64 = BTPaymentActionThreeDSecureProvider.challengeWatchdogTimeoutNanoseconds
     ) throws {
         guard let cardinalAuthenticationJWT = configuration.cardinalAuthenticationJWT else {
-            throw BTPaymentActionError.missingCardinalAuthenticationJWT
+            throw BTPaymentActionError.threeDSecureNotConfigured
         }
 
         self.cardinalSession = cardinalSession
@@ -152,11 +152,11 @@ final class BTPaymentActionThreeDSecureProvider {
     /// needed by the web SDK's device data collection step only. CardinalMobile's non-deprecated
     /// `setup` overload on iOS/Android takes no account number at all.
     /// - Returns: the `dfReferenceId` to report via `signalCustomerActionComplete(.deviceDataCollection(...))`.
-    /// - Throws: `BTPaymentActionError.cardinalInteractionAlreadyInProgress` if a previous call on this
-    ///   instance hasn't completed, or `.cardinalSetupValidationFailed` if Cardinal rejects the JWT.
+    /// - Throws: `BTPaymentActionError.alreadyInProgress` if a previous call on this
+    ///   instance hasn't completed, or `.threeDSecureFailed` if Cardinal rejects the JWT.
     func collectDeviceData() async throws -> String {
         guard state == .idle else {
-            throw BTPaymentActionError.cardinalInteractionAlreadyInProgress
+            throw BTPaymentActionError.alreadyInProgress
         }
 
         state = .collectingDeviceData
@@ -169,7 +169,7 @@ final class BTPaymentActionThreeDSecureProvider {
                     continuation.resume(returning: dfReferenceID)
                 },
                 validated: { _ in
-                    continuation.resume(throwing: BTPaymentActionError.cardinalSetupValidationFailed)
+                    continuation.resume(throwing: BTPaymentActionError.threeDSecureFailed("Setup validation failed."))
                 }
             )
         }
@@ -177,13 +177,13 @@ final class BTPaymentActionThreeDSecureProvider {
 
     /// Presents the 3D Secure challenge via Cardinal, gated on the app being foregrounded and bounded
     /// by a watchdog so a silent Cardinal failure can never hang the caller indefinitely.
-    /// - Throws: `BTPaymentActionError.cardinalInteractionAlreadyInProgress` if a previous call on this
+    /// - Throws: `BTPaymentActionError.alreadyInProgress` if a previous call on this
     ///   instance hasn't completed, `.foregroundRequired` if the app isn't active,
-    ///   `.cardinalChallengeTimedOut` if the watchdog elapses first, `.cardinalChallengeFailed` for a
-    ///   Cardinal-reported `.error`, or `.unrecognizedCardinalActionCode` for an unknown action code.
+    ///   `.threeDSecureTimedOut` if the watchdog elapses first, `.threeDSecureFailed` for a
+    ///   Cardinal-reported `.error`, or `.threeDSecureFailed` for an unknown action code.
     func presentChallenge(transactionID: String, payload: String) async throws -> ChallengeOutcome {
         guard state == .idle else {
-            throw BTPaymentActionError.cardinalInteractionAlreadyInProgress
+            throw BTPaymentActionError.alreadyInProgress
         }
 
         // Calling into Cardinal while backgrounded doesn't present the challenge — it silently
@@ -256,13 +256,13 @@ extension BTPaymentActionThreeDSecureProvider: CardinalValidationDelegate {
         switch actionCode {
         case .success, .noAction:
             guard let serverJWT else {
-                continuation.resume(throwing: BTPaymentActionError.missingServerJWT)
+                continuation.resume(throwing: BTPaymentActionError.threeDSecureFailed("Missing challenge result."))
                 return
             }
             continuation.resume(returning: .validated(serverJWT: serverJWT, result: .succeeded))
         case .failure:
             guard let serverJWT else {
-                continuation.resume(throwing: BTPaymentActionError.missingServerJWT)
+                continuation.resume(throwing: BTPaymentActionError.threeDSecureFailed("Missing challenge result."))
                 return
             }
             continuation.resume(returning: .validated(serverJWT: serverJWT, result: .failed))
@@ -271,9 +271,9 @@ extension BTPaymentActionThreeDSecureProvider: CardinalValidationDelegate {
         case .timeout:
             continuation.resume(returning: .abandoned(reason: .timedOut))
         case .error:
-            continuation.resume(throwing: BTPaymentActionError.cardinalChallengeFailed)
+            continuation.resume(throwing: BTPaymentActionError.threeDSecureFailed("The challenge reported an error."))
         @unknown default:
-            continuation.resume(throwing: BTPaymentActionError.unrecognizedCardinalActionCode)
+            continuation.resume(throwing: BTPaymentActionError.threeDSecureFailed("Unrecognized challenge result."))
         }
     }
 
@@ -283,6 +283,6 @@ extension BTPaymentActionThreeDSecureProvider: CardinalValidationDelegate {
         guard let continuation = challengeContinuation else { return }
         challengeContinuation = nil
         watchdogTask = nil
-        continuation.resume(throwing: BTPaymentActionError.cardinalChallengeTimedOut)
+        continuation.resume(throwing: BTPaymentActionError.threeDSecureTimedOut)
     }
 }

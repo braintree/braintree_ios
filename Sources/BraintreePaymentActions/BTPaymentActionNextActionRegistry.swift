@@ -40,7 +40,7 @@ final class BTPaymentActionNextActionRegistry {
     }
 
     /// Resolves a `nextAction` JSON object into a `BTNextAction`, or `nil` if there is no `nextAction`.
-    /// - Throws: `BTPaymentActionError.decodingFailure` if a recognized `__typename`'s required fields are missing.
+    /// - Throws: `BTPaymentActionError.invalidResponse` if a recognized `__typename`'s required fields are missing.
     func resolve(json: BTJSON) throws -> BTNextAction? {
         guard json.asDictionary() != nil else {
             return nil
@@ -60,7 +60,7 @@ final class BTPaymentActionNextActionRegistry {
     private func registerThreeDSecureNextActions() {
         register(typeName: "PaymentActionThreeDSecureInitiationAction") { json in
             guard let bin = json["bin"].asString(), !bin.isEmpty else {
-                throw BTPaymentActionError.decodingFailure
+                throw BTPaymentActionError.invalidResponse("A next action is missing required fields.")
             }
 
             return .threeDSecureAuthentication(BTPaymentActionThreeDSecureAuthenticationNextAction(bin: bin))
@@ -70,7 +70,7 @@ final class BTPaymentActionNextActionRegistry {
             guard let acsURL = json["acsUrl"].asURL(),
                 let challengePayload = json["challengePayload"].asString(),
                 !challengePayload.isEmpty else {
-                throw BTPaymentActionError.decodingFailure
+                throw BTPaymentActionError.invalidResponse("A next action is missing required fields.")
             }
 
             return .threeDSecureChallenge(

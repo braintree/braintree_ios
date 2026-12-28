@@ -206,9 +206,9 @@ class BTPaymentActionsClient_Tests: XCTestCase {
 
         do {
             _ = try await sut.submitForPaymentAction(MockPaymentActionRequest())
-            XCTFail("Expected submitForPaymentActionAlreadyInProgress to be thrown")
+            XCTFail("Expected alreadyInProgress to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .submitForPaymentActionAlreadyInProgress)
+            XCTAssertEqual(error as? BTPaymentActionError, .alreadyInProgress)
         }
     }
 
@@ -273,11 +273,11 @@ class BTPaymentActionsClient_Tests: XCTestCase {
 
         do {
             _ = try await sut.submitForPaymentAction(MockPaymentActionRequest())
-            XCTFail("Expected missingID error to be thrown")
+            XCTFail("Expected invalidResponse error to be thrown")
         } catch let error as BTPaymentActionError {
-            XCTAssertEqual(error, .missingID)
+            XCTAssertEqual(error, .invalidResponse("Missing Payment Action id."))
         } catch {
-            XCTFail("Expected BTPaymentActionError.missingID, got \(error)")
+            XCTFail("Expected BTPaymentActionError.invalidResponse, got \(error)")
         }
     }
 
@@ -295,11 +295,11 @@ class BTPaymentActionsClient_Tests: XCTestCase {
 
         do {
             _ = try await sut.submitForPaymentAction(MockPaymentActionRequest())
-            XCTFail("Expected missingID error to be thrown")
+            XCTFail("Expected invalidResponse error to be thrown")
         } catch let error as BTPaymentActionError {
-            XCTAssertEqual(error, .missingID)
+            XCTAssertEqual(error, .invalidResponse("Missing Payment Action id."))
         } catch {
-            XCTFail("Expected BTPaymentActionError.missingID, got \(error)")
+            XCTFail("Expected BTPaymentActionError.invalidResponse, got \(error)")
         }
     }
 
@@ -318,9 +318,9 @@ class BTPaymentActionsClient_Tests: XCTestCase {
             _ = try await sut.submitForPaymentAction(MockPaymentActionRequest())
             XCTFail("Expected missingStatus error to be thrown")
         } catch let error as BTPaymentActionError {
-            XCTAssertEqual(error, .missingStatus)
+            XCTAssertEqual(error, .invalidResponse("Missing Payment Action status."))
         } catch {
-            XCTFail("Expected BTPaymentActionError.missingStatus, got \(error)")
+            XCTFail("Expected BTPaymentActionError.invalidResponse, got \(error)")
         }
     }
 
@@ -340,9 +340,9 @@ class BTPaymentActionsClient_Tests: XCTestCase {
             _ = try await sut.submitForPaymentAction(MockPaymentActionRequest())
             XCTFail("Expected missingStatus error to be thrown")
         } catch let error as BTPaymentActionError {
-            XCTAssertEqual(error, .missingStatus)
+            XCTAssertEqual(error, .invalidResponse("Missing Payment Action status."))
         } catch {
-            XCTFail("Expected BTPaymentActionError.missingStatus, got \(error)")
+            XCTFail("Expected BTPaymentActionError.invalidResponse, got \(error)")
         }
     }
 
@@ -352,30 +352,15 @@ class BTPaymentActionsClient_Tests: XCTestCase {
 
         do {
             _ = try await sut.submitForPaymentAction(MockPaymentActionRequest())
-            XCTFail("Expected missingID error to be thrown")
+            XCTFail("Expected invalidResponse error to be thrown")
         } catch let error as BTPaymentActionError {
-            XCTAssertEqual(error, .missingID)
+            XCTAssertEqual(error, .invalidResponse("Missing Payment Action id."))
         } catch {
-            XCTFail("Expected BTPaymentActionError.missingID, got \(error)")
+            XCTFail("Expected BTPaymentActionError.invalidResponse, got \(error)")
         }
     }
 
     // MARK: - paymentMethodParameters() Failures
-
-    func testSubmitForPaymentAction_baseClassDoesNotOverrideParameters_throwsMissingParameters() async {
-        // Using BTPaymentActionRequest directly (no subclass override) should throw .missingParameters
-        // before any network call is made.
-        let request = BTPaymentActionRequest()
-
-        do {
-            _ = try await sut.submitForPaymentAction(request)
-            XCTFail("Expected missingParameters error to be thrown")
-        } catch let error as BTPaymentActionError {
-            XCTAssertEqual(error, .missingParameters)
-        } catch {
-            XCTFail("Expected BTPaymentActionError.missingParameters, got \(error)")
-        }
-    }
 
     func testSubmitForPaymentAction_paymentMethodParametersThrows_propagatesError() async {
         let mockError = NSError(domain: "TestErrorDomain", code: 42, userInfo: nil)
@@ -573,11 +558,11 @@ class BTPaymentActionsClient_Tests: XCTestCase {
 
         do {
             _ = try await sut.getPaymentAction()
-            XCTFail("Expected missingID error to be thrown")
+            XCTFail("Expected invalidResponse error to be thrown")
         } catch let error as BTPaymentActionError {
-            XCTAssertEqual(error, .missingID)
+            XCTAssertEqual(error, .invalidResponse("Missing Payment Action id."))
         } catch {
-            XCTFail("Expected BTPaymentActionError.missingID, got \(error)")
+            XCTFail("Expected BTPaymentActionError.invalidResponse, got \(error)")
         }
     }
 
@@ -662,9 +647,9 @@ class BTPaymentActionsClient_Tests: XCTestCase {
             _ = try await sut.signalCustomerActionComplete(.challenge(cardinalAuthenticationJWT: "jwt-value"))
             XCTFail("Expected missingStatus error to be thrown")
         } catch let error as BTPaymentActionError {
-            XCTAssertEqual(error, .missingStatus)
+            XCTAssertEqual(error, .invalidResponse("Missing Payment Action status."))
         } catch {
-            XCTFail("Expected BTPaymentActionError.missingStatus, got \(error)")
+            XCTFail("Expected BTPaymentActionError.invalidResponse, got \(error)")
         }
     }
 
@@ -850,7 +835,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
         ])
         XCTAssertEqual(
             mockAPIClient.postedErrorDescription,
-            BTPaymentActionError.cardinalChallengeTimedOut.localizedDescription
+            BTPaymentActionError.threeDSecureTimedOut.localizedDescription
         )
     }
 
@@ -957,9 +942,9 @@ class BTPaymentActionsClient_Tests: XCTestCase {
 
         do {
             _ = try await sut.handleNextAction()
-            XCTFail("Expected cardinalChallengeFailed to be thrown")
+            XCTFail("Expected threeDSecureFailed to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .cardinalChallengeFailed)
+            XCTAssertEqual(error as? BTPaymentActionError, .threeDSecureFailed("The challenge reported an error."))
         }
 
         XCTAssertEqual(mockAPIClient.postedAnalyticsEvents, [
@@ -1027,14 +1012,14 @@ class BTPaymentActionsClient_Tests: XCTestCase {
             _ = try await sut.handleNextAction()
             XCTFail("Expected missingMPITransactionID to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .missingMPITransactionID)
+            XCTAssertEqual(error as? BTPaymentActionError, .threeDSecureFailed("Missing challenge transaction ID."))
         }
 
         XCTAssertEqual(mockCardinalSession.continueWithCallCount, 0)
     }
 
     // `deviceDataCollectionFailed` can only be exercised by forcing the provider into an already-in-progress state
-    // directly — `collectDeviceData()`'s other failure mode (`cardinalSetupValidationFailed`) isn't
+    // directly — `collectDeviceData()`'s other failure mode (`threeDSecureFailed`) isn't
     // reachable from `MockCardinalSession`, matching the same documented limitation as the provider's
     // own unit tests.
     @MainActor
@@ -1047,9 +1032,9 @@ class BTPaymentActionsClient_Tests: XCTestCase {
                 .threeDSecureAuthentication(BTPaymentActionThreeDSecureAuthenticationNextAction(bin: "401288")),
                 using: provider
             )
-            XCTFail("Expected cardinalInteractionAlreadyInProgress to be thrown")
+            XCTFail("Expected alreadyInProgress to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .cardinalInteractionAlreadyInProgress)
+            XCTAssertEqual(error as? BTPaymentActionError, .alreadyInProgress)
         }
 
         XCTAssertEqual(mockAPIClient.postedAnalyticsEvents, [
@@ -1097,11 +1082,11 @@ class BTPaymentActionsClient_Tests: XCTestCase {
 
         do {
             _ = try await sut.handleNextAction()
-            XCTFail("Expected handleNextActionAlreadyInProgress error to be thrown")
+            XCTFail("Expected alreadyInProgress error to be thrown")
         } catch let error as BTPaymentActionError {
-            XCTAssertEqual(error, .handleNextActionAlreadyInProgress)
+            XCTAssertEqual(error, .alreadyInProgress)
         } catch {
-            XCTFail("Expected BTPaymentActionError.handleNextActionAlreadyInProgress, got \(error)")
+            XCTFail("Expected BTPaymentActionError.alreadyInProgress, got \(error)")
         }
     }
 

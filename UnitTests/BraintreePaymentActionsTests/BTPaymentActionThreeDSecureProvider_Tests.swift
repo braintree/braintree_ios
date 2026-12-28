@@ -33,13 +33,13 @@ class BTPaymentActionThreeDSecureProvider_Tests: XCTestCase {
 
     // MARK: - init(configuration:)
 
-    func testInit_missingCardinalAuthenticationJWT_throws() {
+    func testInit_missingCardinalAuthenticationJWT_throwsThreeDSecureNotConfigured() {
         let configurationWithoutJWT = BTConfiguration(json: BTJSON(value: [:] as [String: Any]))
 
         XCTAssertThrowsError(
             try BTPaymentActionThreeDSecureProvider(configuration: configurationWithoutJWT, cardinalSession: mockCardinalSession)
         ) { error in
-            XCTAssertEqual(error as? BTPaymentActionError, .missingCardinalAuthenticationJWT)
+            XCTAssertEqual(error as? BTPaymentActionError, .threeDSecureNotConfigured)
         }
     }
 
@@ -145,9 +145,9 @@ class BTPaymentActionThreeDSecureProvider_Tests: XCTestCase {
 
         do {
             _ = try await sut.collectDeviceData()
-            XCTFail("Expected cardinalInteractionAlreadyInProgress to be thrown")
+            XCTFail("Expected alreadyInProgress to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .cardinalInteractionAlreadyInProgress)
+            XCTAssertEqual(error as? BTPaymentActionError, .alreadyInProgress)
         }
     }
 
@@ -170,9 +170,9 @@ class BTPaymentActionThreeDSecureProvider_Tests: XCTestCase {
 
         do {
             _ = try await sut.presentChallenge(transactionID: "txn-1", payload: "payload")
-            XCTFail("Expected cardinalInteractionAlreadyInProgress to be thrown")
+            XCTFail("Expected alreadyInProgress to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .cardinalInteractionAlreadyInProgress)
+            XCTAssertEqual(error as? BTPaymentActionError, .alreadyInProgress)
         }
     }
 
@@ -184,9 +184,9 @@ class BTPaymentActionThreeDSecureProvider_Tests: XCTestCase {
 
         do {
             _ = try await sut.presentChallenge(transactionID: "txn-1", payload: "payload")
-            XCTFail("Expected cardinalChallengeTimedOut to be thrown")
+            XCTFail("Expected threeDSecureTimedOut to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .cardinalChallengeTimedOut)
+            XCTAssertEqual(error as? BTPaymentActionError, .threeDSecureTimedOut)
         }
     }
 
@@ -253,7 +253,7 @@ class BTPaymentActionThreeDSecureProvider_Tests: XCTestCase {
             _ = try await sut.presentChallenge(transactionID: "txn-1", payload: "payload")
             XCTFail("Expected missingServerJWT to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .missingServerJWT)
+            XCTAssertEqual(error as? BTPaymentActionError, .threeDSecureFailed("Missing challenge result."))
         }
     }
 
@@ -273,9 +273,9 @@ class BTPaymentActionThreeDSecureProvider_Tests: XCTestCase {
 
         do {
             _ = try await sut.presentChallenge(transactionID: "txn-1", payload: "payload")
-            XCTFail("Expected cardinalChallengeFailed to be thrown")
+            XCTFail("Expected threeDSecureFailed to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .cardinalChallengeFailed)
+            XCTAssertEqual(error as? BTPaymentActionError, .threeDSecureFailed("The challenge reported an error."))
         }
     }
 

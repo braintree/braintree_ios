@@ -10,7 +10,7 @@ class BTPaymentAction_Tests: XCTestCase {
         let json = BTJSON(value: ["status": "SUCCEEDED"] as [String: Any])
 
         XCTAssertThrowsError(try BTPaymentAction(json: json)) { error in
-            XCTAssertEqual(error as? BTPaymentActionError, .missingID)
+            XCTAssertEqual(error as? BTPaymentActionError, .invalidResponse("Missing Payment Action id."))
         }
     }
 
@@ -18,7 +18,7 @@ class BTPaymentAction_Tests: XCTestCase {
         let json = BTJSON(value: ["id": "", "status": "SUCCEEDED"] as [String: Any])
 
         XCTAssertThrowsError(try BTPaymentAction(json: json)) { error in
-            XCTAssertEqual(error as? BTPaymentActionError, .missingID)
+            XCTAssertEqual(error as? BTPaymentActionError, .invalidResponse("Missing Payment Action id."))
         }
     }
 
@@ -26,7 +26,7 @@ class BTPaymentAction_Tests: XCTestCase {
         let json = BTJSON(value: ["id": "payment-action-id"] as [String: Any])
 
         XCTAssertThrowsError(try BTPaymentAction(json: json)) { error in
-            XCTAssertEqual(error as? BTPaymentActionError, .missingStatus)
+            XCTAssertEqual(error as? BTPaymentActionError, .invalidResponse("Missing Payment Action status."))
         }
     }
 

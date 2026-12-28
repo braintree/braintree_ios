@@ -39,7 +39,7 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
         let json = BTJSON(value: ["__typename": "PaymentActionThreeDSecureInitiationAction"] as [String: Any])
 
         XCTAssertThrowsError(try registry.resolve(json: json)) { error in
-            XCTAssertEqual(error as? BTPaymentActionError, .decodingFailure)
+            XCTAssertEqual(error as? BTPaymentActionError, .invalidResponse("Could not decode the response."))
         }
     }
 
@@ -93,7 +93,7 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
         ] as [String: Any])
 
         XCTAssertThrowsError(try registry.resolve(json: json)) { error in
-            XCTAssertEqual(error as? BTPaymentActionError, .decodingFailure)
+            XCTAssertEqual(error as? BTPaymentActionError, .invalidResponse("Could not decode the response."))
         }
     }
 
