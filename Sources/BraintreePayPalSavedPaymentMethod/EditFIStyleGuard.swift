@@ -47,6 +47,8 @@ enum EditFIStyleDefaultConstants {
     )
     static let addInstrumentIconSide: CGFloat = 20
     static let addInstrumentIconSpacing: CGFloat = 8
+    /// Gap between the "PayPal" label and the add-card prompt below it.
+    static let belowLabelSpacing: CGFloat = 6
 
     static let cardIconCornerRadius: CGFloat = 3
     static let cardIconBorderColor = UIColor(white: 0.8, alpha: 1)

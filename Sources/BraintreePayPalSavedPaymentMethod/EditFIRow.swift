@@ -84,11 +84,18 @@ struct EditFIRow: View {
 
     private var sideBySideLayout: some View {
         HStack(spacing: 0) {
-            if showsBrandMark {
-                brandCluster
+            if content == .addInstrumentRequired, showsBrandMark {
+                // The prompt sits under "PayPal" rather than beside it, so it has no free space to grow its tap area into.
+                PayPalBrandCluster(style: style) {
+                    fiCluster(growsTapAreaToRowHeight: false)
+                }
+            } else {
+                if showsBrandMark {
+                    brandCluster
+                }
+                fiCluster(growsTapAreaToRowHeight: true)
+                    .padding(.leading, showsBrandMark ? fundingInstrumentGap : 0)
             }
-            fiCluster(growsTapAreaToRowHeight: true)
-                .padding(.leading, showsBrandMark ? fundingInstrumentGap : 0)
 
             // Keep the cluster left-aligned; the pill hugs the brand mark.
             Spacer(minLength: 0)
@@ -168,11 +175,6 @@ struct EditFIRow: View {
         }
     }
 
-    /// Names PayPal when the brand mark is hidden, like `fiAccessibilityLabel`. Internal for testing.
-    var addInstrumentAccessibilityLabel: String {
-        showsBrandMark ? AddInstrumentPrompt.text : "PayPal, \(AddInstrumentPrompt.text)"
-    }
-
     /// The whole pill is the tap target, not just the pencil: a 20pt glyph is well under the 44pt
     /// minimum and is the only affordance the buyer has to change what will be charged. The pill
     /// itself is about 28pt tall, so when `growsToRowHeight` is set the tap area also grows into the row's
@@ -194,26 +196,6 @@ struct EditFIRow: View {
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Change payment method")
-    }
-
-    /// Names PayPal when the brand mark is hidden, like `fiAccessibilityLabel`. Internal for testing.
-    func emailAccessibilityLabel(_ email: String) -> String {
-        showsBrandMark ? email : "PayPal, \(email)"
-    }
-
-    /// Names PayPal when the brand mark is hidden, and never reads an empty label. Internal for testing.
-    func fiAccessibilityLabel(for summary: PayPalSavedPaymentMethod) -> String {
-        let label = summary.label.flatMap { $0.isEmpty ? nil : $0 }
-        var parts = showsBrandMark ? [] : ["PayPal"]
-
-        if showsLastDigits(summary), let lastDigits = summary.lastDigits {
-            // Spaced so VoiceOver reads each digit instead of one number.
-            let spokenDigits = lastDigits.map(String.init).joined(separator: " ")
-            parts += [label, "ending in \(spokenDigits)"].compactMap { $0 }
-        } else {
-            parts.append(label ?? "Saved payment method")
-        }
-        return parts.joined(separator: ", ")
     }
 
     // MARK: - Subviews
@@ -328,6 +310,36 @@ struct EditFIRow: View {
             return nil
         }
         return summary.type == .bank ? "BankFundingIcon" : "CardFundingIcon"
+    }
+}
+
+// MARK: - Accessibility Labels
+
+extension EditFIRow {
+
+    /// Names PayPal when the brand mark is hidden, like `fiAccessibilityLabel`. Internal for testing.
+    var addInstrumentAccessibilityLabel: String {
+        showsBrandMark ? AddInstrumentPrompt.text : "PayPal, \(AddInstrumentPrompt.text)"
+    }
+
+    /// Names PayPal when the brand mark is hidden, like `fiAccessibilityLabel`. Internal for testing.
+    func emailAccessibilityLabel(_ email: String) -> String {
+        showsBrandMark ? email : "PayPal, \(email)"
+    }
+
+    /// Names PayPal when the brand mark is hidden, and never reads an empty label. Internal for testing.
+    func fiAccessibilityLabel(for summary: PayPalSavedPaymentMethod) -> String {
+        let label = summary.label.flatMap { $0.isEmpty ? nil : $0 }
+        var parts = showsBrandMark ? [] : ["PayPal"]
+
+        if showsLastDigits(summary), let lastDigits = summary.lastDigits {
+            // Spaced so VoiceOver reads each digit instead of one number.
+            let spokenDigits = lastDigits.map(String.init).joined(separator: " ")
+            parts += [label, "ending in \(spokenDigits)"].compactMap { $0 }
+        } else {
+            parts.append(label ?? "Saved payment method")
+        }
+        return parts.joined(separator: ", ")
     }
 }
 

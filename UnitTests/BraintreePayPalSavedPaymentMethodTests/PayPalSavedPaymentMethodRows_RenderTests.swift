@@ -219,7 +219,6 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
             rowHeight(row(.displayOnly(email: "buyer@example.com", isEditable: true))),
             EditFIStyleDefaultConstants.payPalLogoSide
         )
-        XCTAssertEqual(rowHeight(row(.addInstrumentRequired)), EditFIStyleDefaultConstants.payPalLogoSide)
     }
 
     /// Without the brand mark the row is only as tall as the ~28pt pill and must stay that way.
@@ -277,6 +276,15 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
             let text = String(message[run.range].characters)
             XCTAssertEqual(run.underlineStyle, text == "add a card" ? .single : nil, text)
         }
+    }
+
+    /// The prompt goes under "PayPal" instead of beside it, so the row is taller than the brand mark alone.
+    func testAddInstrumentRow_withTheBrandMark_putsThePromptUnderTheLabel() {
+        let brandOnly = rowHeight(row(.brandOnly))
+        let addInstrument = rowHeight(row(.addInstrumentRequired))
+
+        XCTAssertEqual(brandOnly, EditFIStyleDefaultConstants.payPalLogoSide)
+        XCTAssertGreaterThan(addInstrument, brandOnly)
     }
 
     func testAddInstrumentAccessibilityLabel_namesPayPalOnlyWhenTheBrandMarkIsHidden() {
