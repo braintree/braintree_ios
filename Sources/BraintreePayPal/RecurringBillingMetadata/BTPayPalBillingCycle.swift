@@ -7,9 +7,13 @@ public struct BTPayPalBillingCycle: Encodable {
     
     /// The interval at which the payment is charged or billed.
     public enum BillingInterval: String, Encodable {
+        /// Daily.
         case day = "DAY"
+        /// Weekly.
         case week = "WEEK"
+        /// Monthly.
         case month = "MONTH"
+        /// Yearly.
         case year = "YEAR"
     }
     
