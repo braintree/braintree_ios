@@ -34,6 +34,7 @@ import CardinalMobile
 
     // MARK: - Initializer
 
+    /// Creates a button customization with the default options.
     public override init() {
         super.init()
         cardinalValue = ButtonCustomization()

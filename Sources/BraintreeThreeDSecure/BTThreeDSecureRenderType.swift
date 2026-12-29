@@ -4,6 +4,7 @@ import CardinalMobile
 /// Render types that the device supports for displaying specific challenge user interfaces within the 3D Secure challenge.
 @objcMembers public class BTThreeDSecureRenderType: NSObject, OptionSet {
 
+    /// The raw value of the render type.
     public let rawValue: Int
 
     required public init(rawValue: Int) {
