@@ -10,6 +10,9 @@ import BraintreeDataCollector
     
     // MARK: - Public Properties
     
+    /// Required: The delegate that is notified with the payment ID when the payment is created, before the flow continues.
+    ///
+    /// This property is weak, so keep a strong reference to your delegate. Starting the flow with a `nil` delegate fails with ``BTLocalPaymentError/integration``.
     public weak var localPaymentFlowDelegate: BTLocalPaymentRequestDelegate?
     
     // MARK: - Internal Properties

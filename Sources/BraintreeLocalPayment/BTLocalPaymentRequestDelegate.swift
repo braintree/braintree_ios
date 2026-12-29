@@ -1,5 +1,6 @@
 import Foundation
 
+/// A delegate that is notified when a local payment has been created and is about to start.
 @objc public protocol BTLocalPaymentRequestDelegate {
          
     /// Required delegate method which returns the payment ID before the flow starts.
