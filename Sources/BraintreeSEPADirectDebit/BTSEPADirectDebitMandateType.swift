@@ -3,7 +3,10 @@ import Foundation
 /// Mandate type for the SEPA Direct Debit request.
 @objc public enum BTSEPADirectDebitMandateType: Int {
 
+    /// A mandate for a single payment.
     case oneOff
+
+    /// A mandate for recurring payments.
     case recurrent
 
     var description: String {
