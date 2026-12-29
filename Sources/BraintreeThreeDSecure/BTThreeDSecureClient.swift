@@ -3,6 +3,9 @@ import CardinalMobile
 import BraintreeCore
 
 // swiftlint:disable type_body_length
+/// Used to authenticate cards with 3D Secure.
+///
+/// Create a client with a client token, then call `start` with a ``BTThreeDSecureRequest``. On success you receive a ``BTThreeDSecureResult`` containing the authenticated card nonce.
 @objcMembers public class BTThreeDSecureClient: NSObject {
 
     // MARK: - Internal Properties

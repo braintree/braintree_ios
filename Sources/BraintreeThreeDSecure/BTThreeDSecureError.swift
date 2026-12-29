@@ -1,41 +1,64 @@
 import Foundation
 
+/// Errors associated with 3D Secure.
 public enum BTThreeDSecureError: Error, CustomNSError, LocalizedError, Equatable {
 
-    /// 0. Unknown error
+    /// An unknown error occurred.
+    ///
+    /// Error code `0`.
     case unknown
 
-    /// 1. 3D Secure failed during the backend card lookup phase; please retry
+    /// 3D Secure failed during the backend card lookup phase. Retry the request.
+    ///
+    /// Error code `1`.
     case failedLookup([String: Any])
 
-    /// 2. 3D Secure failed during the user-facing authentication phase; please retry
+    /// 3D Secure failed during the user-facing authentication phase. Retry the request.
+    ///
+    /// Error code `2`.
     case failedAuthentication(String)
 
-    /// 3. 3D Secure was not configured correctly
+    /// 3D Secure was not configured correctly.
+    ///
+    /// Error code `3`.
     case configuration(String)
     
-    /// 4. A body was not returned from the API during the request.
+    /// A body was not returned from the API during the request.
+    ///
+    /// Error code `4`.
     case noBodyReturned
 
-    /// 5. User canceled the 3DS 2 flow.
+    /// The user canceled the 3DS 2 flow.
+    ///
+    /// Error code `5`.
     case canceled
 
-    /// 6. The BTAPIClient was invalid or missing
+    /// The API client was invalid or missing.
+    ///
+    /// Error code `6`.
     case invalidAPIClient
 
-    /// 7. The request could not be serialized.
+    /// The request could not be serialized.
+    ///
+    /// Error code `7`.
     case jsonSerializationFailure
 
-    /// 8. Deallocated BTThreeDSecureClient
+    /// The `BTThreeDSecureClient` was deallocated before the request completed.
+    ///
+    /// Error code `8`.
     case deallocated
 
-    /// 9. 3D Secure was idle and exceeded timout limit
+    /// 3D Secure was idle and exceeded the timeout limit.
+    ///
+    /// Error code `9`.
     case exceededTimeoutLimit
 
+    /// The error domain for ``BTThreeDSecureError``.
     public static var errorDomain: String {
         "com.braintreepayments.BTThreeDSecureFlowErrorDomain"
     }
 
+    /// The numeric error code for this error.
     public var errorCode: Int {
         switch self {
         case .unknown:
@@ -61,6 +84,7 @@ public enum BTThreeDSecureError: Error, CustomNSError, LocalizedError, Equatable
         }
     }
 
+    /// Additional details about the error, including its localized description.
     public var errorUserInfo: [String: Any] {
         switch self {
         case .unknown:
@@ -88,6 +112,7 @@ public enum BTThreeDSecureError: Error, CustomNSError, LocalizedError, Equatable
 
     // MARK: - Equatable Conformance
 
+    /// Two errors are equal when they have the same error code.
     public static func == (lhs: BTThreeDSecureError, rhs: BTThreeDSecureError) -> Bool {
         lhs.errorCode == rhs.errorCode
     }

@@ -78,6 +78,7 @@ import Foundation
     ///     Possible values:
     ///     - 02: Recurring transaction
     ///     - 03: Installment transaction
+    ///   - deliveryEmail: Optional. For electronic delivery, the email address to which the merchandise was delivered.
     ///   - deliveryTimeframe: Optional. The 2-digit number indicating the delivery timeframe
     ///     Possible values:
     ///     - 01: Electronic delivery
@@ -117,7 +118,7 @@ import Foundation
     ///     - TRA: Travel
     ///     - DSP: Cash Dispensing
     ///     - REN: Car Rental
-    ///     - GAS: Fueld
+    ///     - GAS: Fuel
     ///     - LUX: Luxury Retail
     ///     - ACC: Accommodation Retail
     ///     - TBD: Other

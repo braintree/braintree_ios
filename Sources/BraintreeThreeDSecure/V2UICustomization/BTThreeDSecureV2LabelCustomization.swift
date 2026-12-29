@@ -46,6 +46,7 @@ import CardinalMobile
 
     // MARK: - Initializer
 
+    /// Creates a label customization with the default options.
     public override init() {
         super.init()
         cardinalValue = LabelCustomization()
