@@ -1,15 +1,19 @@
 import Foundation
 
-/// Error codes associated with Venmo App Switch
+/// Errors returned by the Venmo app when it switches back to your app.
 public enum BTVenmoAppSwitchError: Error, CustomNSError, LocalizedError, Equatable {
 
-    /// 0. The error returned from the Venmo return URL
+    /// The Venmo return URL contained an error.
+    ///
+    /// The error code and message come from the return URL.
     case returnURLError(Int, String?)
 
+    /// The error domain for ``BTVenmoAppSwitchError``.
     public static var errorDomain: String {
         "com.braintreepayments.BTVenmoAppSwitchReturnURLErrorDomain"
     }
 
+    /// The error code returned in the Venmo return URL.
     public var errorCode: Int {
         switch self {
         case .returnURLError(let errorCode, _):
@@ -17,6 +21,7 @@ public enum BTVenmoAppSwitchError: Error, CustomNSError, LocalizedError, Equatab
         }
     }
 
+    /// The error message returned in the Venmo return URL, if any.
     public var errorDescription: String? {
         switch self {
         case .returnURLError(_, let errorMessage):
@@ -25,46 +30,70 @@ public enum BTVenmoAppSwitchError: Error, CustomNSError, LocalizedError, Equatab
     }
 }
 
-/// Error codes associated with Venmo
+/// Errors associated with Venmo.
 public enum BTVenmoError: Error, CustomNSError, LocalizedError, Equatable {
 
-    /// 0. Unknown error
+    /// An unknown error occurred.
+    ///
+    /// Error code `0`.
     case unknown
 
-    /// 1. Venmo is not enabled
+    /// Venmo is not enabled for the merchant account.
+    ///
+    /// Error code `1`.
     case disabled
 
-    /// 2. Bundle display name is nil
+    /// The bundle display name (`CFBundleDisplayName`) is missing from your Info.plist.
+    ///
+    /// Error code `2`.
     case bundleDisplayNameMissing
 
-    /// 3. App Switch could not complete
+    /// The app switch to Venmo could not complete.
+    ///
+    /// Error code `3`.
     case appSwitchFailed
 
-    /// 4. Return URL is invalid
+    /// The Venmo return URL is invalid.
+    ///
+    /// Error code `4`.
     case invalidReturnURL(String)
 
-    /// 5. No body was returned from the request
+    /// No body was returned from the request.
+    ///
+    /// Error code `5`.
     case invalidBodyReturned
 
-    /// 6. Invalid request URL
+    /// The redirect URL for the request is invalid.
+    ///
+    /// Error code `6`.
     case invalidRedirectURL(String)
 
-    /// 7. Failed to fetch Braintree configuration
+    /// The Braintree configuration could not be fetched.
+    ///
+    /// Error code `7`.
     case fetchConfigurationFailed
 
-    /// 8. Enriched Customer Data is disabled
+    /// Enriched customer data collection is disabled for the merchant account.
+    ///
+    /// Error code `8`.
     case enrichedCustomerDataDisabled
     
-    /// 9.  The Venmo flow was canceled by the user
+    /// The user canceled the Venmo flow.
+    ///
+    /// Error code `9`.
     case canceled
 
-    /// 10. One or more values in redirect URL are invalid
+    /// One or more values in the redirect URL are invalid.
+    ///
+    /// Error code `10`.
     case invalidRedirectURLParameter
 
+    /// The error domain for ``BTVenmoError``.
     public static var errorDomain: String {
         "com.braintreepayments.BTVenmoErrorDomain"
     }
 
+    /// The numeric error code for this error.
     public var errorCode: Int {
         switch self {
         case .unknown:
@@ -92,6 +121,7 @@ public enum BTVenmoError: Error, CustomNSError, LocalizedError, Equatable {
         }
     }
 
+    /// A localized description of the error.
     public var errorDescription: String? {
         switch self {
         case .unknown:
