@@ -66,6 +66,16 @@ struct EditFIRow: View {
     // MARK: - Body
 
     var body: some View {
+        if content == .addInstrumentRequired, showsBrandMark {
+            addInstrumentLayout
+        } else {
+            fittingLayout
+        }
+    }
+
+    // MARK: - Layouts
+
+    @ViewBuilder private var fittingLayout: some View {
         // At large accessibility text sizes the brand mark and the pill no longer fit side by side;
         // stacking keeps the funding instrument legible instead of truncating it.
         if #available(iOS 16, *) {
@@ -80,22 +90,24 @@ struct EditFIRow: View {
         }
     }
 
-    // MARK: - Layouts
+    /// The prompt sits under "PayPal" at every text size, like the Pay Later line, and wraps instead of moving
+    /// below the badge. It has no free space around it to grow its tap area into.
+    private var addInstrumentLayout: some View {
+        HStack(spacing: 0) {
+            PayPalBrandCluster(style: style) {
+                fiCluster(growsTapAreaToRowHeight: false)
+            }
+            Spacer(minLength: 0)
+        }
+    }
 
     private var sideBySideLayout: some View {
         HStack(spacing: 0) {
-            if content == .addInstrumentRequired, showsBrandMark {
-                // The prompt sits under "PayPal" rather than beside it, so it has no free space to grow its tap area into.
-                PayPalBrandCluster(style: style) {
-                    fiCluster(growsTapAreaToRowHeight: false)
-                }
-            } else {
-                if showsBrandMark {
-                    brandCluster
-                }
-                fiCluster(growsTapAreaToRowHeight: true)
-                    .padding(.leading, showsBrandMark ? fundingInstrumentGap : 0)
+            if showsBrandMark {
+                brandCluster
             }
+            fiCluster(growsTapAreaToRowHeight: true)
+                .padding(.leading, showsBrandMark ? fundingInstrumentGap : 0)
 
             // Keep the cluster left-aligned; the pill hugs the brand mark.
             Spacer(minLength: 0)
@@ -340,54 +352,5 @@ extension EditFIRow {
             parts.append(label ?? "Saved payment method")
         }
         return parts.joined(separator: ", ")
-    }
-}
-
-// MARK: - AddInstrumentPrompt
-
-/// The warning icon and "To continue, add a card", shown when the buyer must add a funding instrument.
-struct AddInstrumentPrompt: View {
-
-    /// Hardcoded in English: PayPal returns only an error code for this state, not the text.
-    static let prompt = "To continue, "
-    static let action = "add a card"
-    static let text = prompt + action
-
-    let font: Font
-    let actionFont: Font
-    let textColor: Color
-
-    // MARK: - Body
-
-    var body: some View {
-        HStack(spacing: EditFIStyleDefaultConstants.addInstrumentIconSpacing) {
-            Image("AddInstrumentWarning", bundle: .payPalSavedPaymentMethod)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(
-                    width: EditFIStyleDefaultConstants.addInstrumentIconSide,
-                    height: EditFIStyleDefaultConstants.addInstrumentIconSide
-                )
-                .foregroundColor(Color(uiColor: EditFIStyleDefaultConstants.addInstrumentIconColor))
-            // Wraps rather than truncates at large text sizes, so the action stays readable.
-            Text(message)
-                .foregroundColor(textColor)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    // MARK: - Internal Properties
-
-    /// "add a card" is underlined in a medium weight, like the "Learn more" link. Internal for testing.
-    var message: AttributedString {
-        var prompt = AttributedString(Self.prompt)
-        prompt.font = font
-
-        var action = AttributedString(Self.action)
-        action.font = actionFont
-        action.underlineStyle = .single
-
-        return prompt + action
     }
 }
