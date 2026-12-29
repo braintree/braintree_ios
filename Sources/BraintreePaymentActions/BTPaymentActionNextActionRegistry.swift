@@ -60,17 +60,19 @@ final class BTPaymentActionNextActionRegistry {
     private func registerThreeDSecureNextActions() {
         register(typeName: "PaymentActionThreeDSecureInitiationAction") { json in
             guard let bin = json["bin"].asString(), !bin.isEmpty else {
-                throw BTPaymentActionError.invalidResponse("A next action is missing required fields.")
+                throw BTPaymentActionError.invalidResponse("The device data collection next action is missing `bin`.")
             }
 
             return .threeDSecureAuthentication(BTPaymentActionThreeDSecureAuthenticationNextAction(bin: bin))
         }
 
         register(typeName: "PaymentActionThreeDSecureChallengeAction") { json in
-            guard let acsURL = json["acsUrl"].asURL(),
-                let challengePayload = json["challengePayload"].asString(),
-                !challengePayload.isEmpty else {
-                throw BTPaymentActionError.invalidResponse("A next action is missing required fields.")
+            guard let acsURL = json["acsUrl"].asURL() else {
+                throw BTPaymentActionError.invalidResponse("The challenge next action is missing a valid `acsUrl`.")
+            }
+
+            guard let challengePayload = json["challengePayload"].asString(), !challengePayload.isEmpty else {
+                throw BTPaymentActionError.invalidResponse("The challenge next action is missing `challengePayload`.")
             }
 
             return .threeDSecureChallenge(
