@@ -1,6 +1,7 @@
 import Foundation
 import BraintreeCore
 import OHHTTPStubs
+import OHHTTPStubsSwift
 
 /// TODO: Remove once the Payment Actions backend is ready.
 ///

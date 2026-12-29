@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 import Foundation
 import Security
 
@@ -21,8 +22,8 @@ class BTHTTP: NSObject, URLSessionTaskDelegate {
     lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpAdditionalHeaders = defaultHeaders
-        configuration.timeoutIntervalForRequest = 30
-        configuration.timeoutIntervalForResource = 30
+        configuration.timeoutIntervalForRequest = 60
+        configuration.timeoutIntervalForResource = 60
         
         let delegateQueue = OperationQueue()
         delegateQueue.name = "com.braintreepayments.BTHTTP"
@@ -46,8 +47,13 @@ class BTHTTP: NSObject, URLSessionTaskDelegate {
         "application/json"
     }
 
+    // NEXT_MAJOR_VERSION: remove the pre-16 branch when minimum target moved to iOS 16 or higher
     var acceptLanguageString: String {
-        "\(Locale.current.language.languageCode?.identifier ?? "en")-\(Locale.current.region?.identifier ?? "US")"
+        if #available(iOS 16, *) {
+            return "\(Locale.current.language.languageCode?.identifier ?? "en")-\(Locale.current.region?.identifier ?? "US")"
+        } else {
+            return "\(Locale.current.languageCode ?? "en")-\(Locale.current.regionCode ?? "US")"
+        }
     }
     
     // MARK: - Internal Initializers
@@ -59,6 +65,14 @@ class BTHTTP: NSObject, URLSessionTaskDelegate {
     required init(authorization: ClientAuthorization, customBaseURL: URL? = nil) {
         self.authorization = authorization
         self.customBaseURL = customBaseURL
+    }
+
+    // MARK: - Connection Management
+
+    /// Closes pooled connections on this session so the next request opens a fresh one.
+    /// Use after returning from an app switch, when connections in the pool may have gone stale while the app was backgrounded.
+    func resetConnections() async {
+        await session.reset()
     }
 
     // MARK: - HTTP Methods
@@ -271,7 +285,7 @@ class BTHTTP: NSObject, URLSessionTaskDelegate {
         let responseContentType: String? = response.mimeType
         var errorUserInfo: [String: Any] = [BTCoreConstants.urlResponseKey: response]
         
-        errorUserInfo[NSLocalizedFailureReasonErrorKey] = [HTTPURLResponse.localizedString(forStatusCode: response.statusCode)]
+        errorUserInfo[NSLocalizedFailureReasonErrorKey] = HTTPURLResponse.localizedString(forStatusCode: response.statusCode)
         
         var json = BTJSON()
         if responseContentType == "application/json" {

@@ -208,7 +208,13 @@ final class BTHTTP_Tests: XCTestCase {
         let httpRequest = BTHTTPTestProtocol.parseRequestFromTestResponseBody(body)
         let locale = Locale.current
         let countryCode = (locale as NSLocale).object(forKey: .countryCode) as? String
-        let expectedLanguageString = "\(locale.language.languageCode?.identifier ?? "")-\(countryCode ?? "")"
+        let expectedLanguageCode: String
+        if #available(iOS 16, *) {
+            expectedLanguageCode = locale.language.languageCode?.identifier ?? ""
+        } else {
+            expectedLanguageCode = locale.languageCode ?? ""
+        }
+        let expectedLanguageString = "\(expectedLanguageCode)-\(countryCode ?? "")"
         XCTAssertEqual(httpRequest.allHTTPHeaderFields?["Accept-Language"], expectedLanguageString)
     }
 
@@ -321,7 +327,8 @@ final class BTHTTP_Tests: XCTestCase {
             XCTAssertEqual(error.domain, BTHTTPError.errorDomain)
             XCTAssertEqual(error.code, BTHTTPError.clientError([:]).errorCode)
             XCTAssertEqual(error.localizedDescription, "This is an error message from the gateway")
-            XCTAssertNotNil(error.userInfo[NSLocalizedFailureReasonErrorKey])
+            XCTAssertEqual(error.userInfo[NSLocalizedFailureReasonErrorKey] as? String, "forbidden")
+            XCTAssertEqual(error.localizedFailureReason, "forbidden")
         }
     }
 
@@ -344,7 +351,8 @@ final class BTHTTP_Tests: XCTestCase {
             XCTAssertEqual(error.code, BTHTTPError.rateLimitError([:]).errorCode)
             XCTAssertEqual(error.userInfo[NSLocalizedDescriptionKey] as! String, "You are being rate-limited.")
             XCTAssertEqual(error.userInfo[NSLocalizedRecoverySuggestionErrorKey] as! String, "Please try again in a few minutes.")
-            XCTAssertNotNil(error.userInfo[NSLocalizedFailureReasonErrorKey])
+            XCTAssertEqual(error.userInfo[NSLocalizedFailureReasonErrorKey] as? String, "client error")
+            XCTAssertEqual(error.localizedFailureReason, "client error")
         }
     }
 
@@ -369,7 +377,8 @@ final class BTHTTP_Tests: XCTestCase {
             XCTAssertTrue(error.userInfo[BTCoreConstants.urlResponseKey] is HTTPURLResponse)
             XCTAssertEqual(error.localizedDescription, "This is an error message from the gateway")
             XCTAssertEqual(error.localizedRecoverySuggestion, "Please try again later.")
-            XCTAssertNotNil(error.userInfo[NSLocalizedFailureReasonErrorKey])
+            XCTAssertEqual(error.userInfo[NSLocalizedFailureReasonErrorKey] as? String, "service unavailable")
+            XCTAssertEqual(error.localizedFailureReason, "service unavailable")
         }
     }
 
@@ -498,8 +507,17 @@ final class BTHTTP_Tests: XCTestCase {
 
     func testURLSessionConfiguration_hasCustomTimeoutSettings() {
         let sut = BTHTTP(authorization: fakeTokenizationKey)
-        XCTAssertEqual(sut.session.configuration.timeoutIntervalForRequest, 30)
-        XCTAssertEqual(sut.session.configuration.timeoutIntervalForResource, 30)
+        XCTAssertEqual(sut.session.configuration.timeoutIntervalForRequest, 60)
+        XCTAssertEqual(sut.session.configuration.timeoutIntervalForResource, 60)
+    }
+
+    func testResetConnections_keepsSessionUsable() async {
+        let sut = BTHTTP(authorization: fakeTokenizationKey)
+        let session = sut.session
+
+        await sut.resetConnections()
+
+        XCTAssertTrue(sut.session === session)
     }
 }
 

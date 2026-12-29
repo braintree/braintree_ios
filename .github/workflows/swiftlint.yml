@@ -9,7 +9,7 @@ jobs:
     runs-on: xcode-27-xlarge
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Use Xcode 27
         run: sudo xcode-select -switch /Applications/Xcode_27.0.app
       - name: Install SwiftLint
