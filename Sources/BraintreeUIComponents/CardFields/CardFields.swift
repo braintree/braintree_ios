@@ -51,8 +51,8 @@ public struct CardFields: View {
     /// Creates a `CardFields` form.
     /// - Parameters:
     ///   - authorization: A valid tokenization key or client token.
-    ///   - card: A `BTCard` created using the `CardFields` convenience initializer, used to supply
-    ///     additional fields such as cardholder name or billing address. Card number, expiration date,
+    ///   - card: A `BTCard` used to supply additional fields such as cardholder name or billing address.
+    ///     Pass `BTCard()` if you have no additional fields. Card number, expiration date,
     ///     and CVV are managed by the form — if set on the `BTCard`, they will be overwritten by
     ///     the values entered in the form.
     ///   - completion: Called with the resulting `BTCardNonce` on success, or an `Error` on failure.
@@ -81,6 +81,7 @@ public struct CardFields: View {
         }
     }
 
+    /// The content of the card entry form.
     public var body: some View {
         ZStack {
             VStack(spacing: 12) {

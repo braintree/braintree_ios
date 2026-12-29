@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Payment button color  options
+/// Color options for the PayPal button.
 public enum PayPalButtonColor: PaymentButtonColorProtocol {
 
     /// The default PayPal button color
