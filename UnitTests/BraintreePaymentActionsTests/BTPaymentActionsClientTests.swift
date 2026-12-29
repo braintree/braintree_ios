@@ -1019,7 +1019,7 @@ class BTPaymentActionsClient_Tests: XCTestCase {
     }
 
     // `deviceDataCollectionFailed` can only be exercised by forcing the provider into an already-in-progress state
-    // directly — `collectDeviceData()`'s other failure mode (`threeDSecureFailed`) isn't
+    // directly — `collectDeviceData()`'s other failure mode (Cardinal rejecting the JWT) isn't
     // reachable from `MockCardinalSession`, matching the same documented limitation as the provider's
     // own unit tests.
     @MainActor
@@ -1032,9 +1032,9 @@ class BTPaymentActionsClient_Tests: XCTestCase {
                 .threeDSecureAuthentication(BTPaymentActionThreeDSecureAuthenticationNextAction(bin: "401288")),
                 using: provider
             )
-            XCTFail("Expected alreadyInProgress to be thrown")
+            XCTFail("Expected threeDSecureFailed to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .alreadyInProgress)
+            XCTAssertEqual(error as? BTPaymentActionError, .threeDSecureFailed("A 3D Secure step was already in progress."))
         }
 
         XCTAssertEqual(mockAPIClient.postedAnalyticsEvents, [

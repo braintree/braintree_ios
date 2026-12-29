@@ -152,11 +152,11 @@ final class BTPaymentActionThreeDSecureProvider {
     /// needed by the web SDK's device data collection step only. CardinalMobile's non-deprecated
     /// `setup` overload on iOS/Android takes no account number at all.
     /// - Returns: the `dfReferenceId` to report via `signalCustomerActionComplete(.deviceDataCollection(...))`.
-    /// - Throws: `BTPaymentActionError.alreadyInProgress` if a previous call on this
-    ///   instance hasn't completed, or `.threeDSecureFailed` if Cardinal rejects the JWT.
+    /// - Throws: `.threeDSecureFailed` if a previous call on this instance hasn't completed (an SDK bug, since
+    ///   the client never overlaps steps) or if Cardinal rejects the JWT.
     func collectDeviceData() async throws -> String {
         guard state == .idle else {
-            throw BTPaymentActionError.alreadyInProgress
+            throw BTPaymentActionError.threeDSecureFailed("A 3D Secure step was already in progress.")
         }
 
         state = .collectingDeviceData
@@ -177,13 +177,13 @@ final class BTPaymentActionThreeDSecureProvider {
 
     /// Presents the 3D Secure challenge via Cardinal, gated on the app being foregrounded and bounded
     /// by a watchdog so a silent Cardinal failure can never hang the caller indefinitely.
-    /// - Throws: `BTPaymentActionError.alreadyInProgress` if a previous call on this
-    ///   instance hasn't completed, `.foregroundRequired` if the app isn't active,
-    ///   `.threeDSecureTimedOut` if the watchdog elapses first, `.threeDSecureFailed` for a
-    ///   Cardinal-reported `.error`, or `.threeDSecureFailed` for an unknown action code.
+    /// - Throws: `.foregroundRequired` if the app isn't active, `.threeDSecureTimedOut` if the watchdog
+    ///   elapses first, or `.threeDSecureFailed` if a previous call on this instance hasn't completed (an SDK
+    ///   bug, since the client never overlaps steps), for a Cardinal-reported `.error`, or for an unknown
+    ///   action code.
     func presentChallenge(transactionID: String, payload: String) async throws -> ChallengeOutcome {
         guard state == .idle else {
-            throw BTPaymentActionError.alreadyInProgress
+            throw BTPaymentActionError.threeDSecureFailed("A 3D Secure step was already in progress.")
         }
 
         // Calling into Cardinal while backgrounded doesn't present the challenge — it silently

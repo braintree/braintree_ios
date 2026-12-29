@@ -145,9 +145,9 @@ class BTPaymentActionThreeDSecureProvider_Tests: XCTestCase {
 
         do {
             _ = try await sut.collectDeviceData()
-            XCTFail("Expected alreadyInProgress to be thrown")
+            XCTFail("Expected threeDSecureFailed to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .alreadyInProgress)
+            XCTAssertEqual(error as? BTPaymentActionError, .threeDSecureFailed("A 3D Secure step was already in progress."))
         }
     }
 
@@ -170,9 +170,9 @@ class BTPaymentActionThreeDSecureProvider_Tests: XCTestCase {
 
         do {
             _ = try await sut.presentChallenge(transactionID: "txn-1", payload: "payload")
-            XCTFail("Expected alreadyInProgress to be thrown")
+            XCTFail("Expected threeDSecureFailed to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .alreadyInProgress)
+            XCTAssertEqual(error as? BTPaymentActionError, .threeDSecureFailed("A 3D Secure step was already in progress."))
         }
     }
 

@@ -39,7 +39,7 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
         let json = BTJSON(value: ["__typename": "PaymentActionThreeDSecureInitiationAction"] as [String: Any])
 
         XCTAssertThrowsError(try registry.resolve(json: json)) { error in
-            XCTAssertEqual(error as? BTPaymentActionError, .invalidResponse("Could not decode the response."))
+            XCTAssertEqual(error as? BTPaymentActionError, .invalidResponse("The device data collection next action is missing `bin`."))
             XCTAssertTrue(error.localizedDescription.contains("bin"))
         }
     }
@@ -94,7 +94,7 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
         ] as [String: Any])
 
         XCTAssertThrowsError(try registry.resolve(json: json)) { error in
-            XCTAssertEqual(error as? BTPaymentActionError, .invalidResponse("Could not decode the response."))
+            XCTAssertEqual(error as? BTPaymentActionError, .invalidResponse("The challenge next action is missing `challengePayload`."))
             XCTAssertTrue(error.localizedDescription.contains("challengePayload"))
         }
     }
