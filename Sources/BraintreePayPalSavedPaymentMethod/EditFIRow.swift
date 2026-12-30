@@ -91,11 +91,11 @@ struct EditFIRow: View {
     }
 
     /// The prompt sits under "PayPal" at every text size, like the Pay Later line, and wraps instead of moving
-    /// below the badge. It has no free space around it to grow its tap area into.
+    /// below the badge.
     private var addInstrumentLayout: some View {
         HStack(spacing: 0) {
             PayPalBrandCluster(style: style) {
-                fiCluster(growsTapAreaToRowHeight: false)
+                fiCluster(tapArea: addInstrumentTapArea)
             }
             Spacer(minLength: 0)
         }
@@ -106,7 +106,7 @@ struct EditFIRow: View {
             if showsBrandMark {
                 brandCluster
             }
-            fiCluster(growsTapAreaToRowHeight: true)
+            fiCluster(tapArea: .rowHeight)
                 .padding(.leading, showsBrandMark ? fundingInstrumentGap : 0)
 
             // Keep the cluster left-aligned; the pill hugs the brand mark.
@@ -128,17 +128,17 @@ struct EditFIRow: View {
             if content != .brandOnly {
                 HStack(spacing: 0) {
                     // The pill has its own row here, so a taller tap area would reach the rows around it.
-                    fiCluster(growsTapAreaToRowHeight: false)
+                    fiCluster(tapArea: .pill)
                     Spacer(minLength: 0)
                 }
             }
         }
     }
 
-    @ViewBuilder private func fiCluster(growsTapAreaToRowHeight: Bool) -> some View {
+    @ViewBuilder private func fiCluster(tapArea: TapArea) -> some View {
         switch content {
         case .instrument(let summary):
-            editable(label: fiAccessibilityLabel(for: summary), growsToRowHeight: growsTapAreaToRowHeight) {
+            editable(label: fiAccessibilityLabel(for: summary), tapArea: tapArea) {
                 fiPill {
                     HStack(spacing: EditFIStyleDefaultConstants.fundingInstrumentViewEditSpacing) {
                         HStack(spacing: EditFIStyleDefaultConstants.fundingInstrumentViewGroupSpacing) {
@@ -170,14 +170,14 @@ struct EditFIRow: View {
             }
 
             if isEditable {
-                editable(label: emailAccessibilityLabel(email), growsToRowHeight: growsTapAreaToRowHeight) { pill }
+                editable(label: emailAccessibilityLabel(email), tapArea: tapArea) { pill }
             } else {
                 pill
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(emailAccessibilityLabel(email))
             }
         case .addInstrumentRequired:
-            editable(label: addInstrumentAccessibilityLabel, growsToRowHeight: growsTapAreaToRowHeight) {
+            editable(label: addInstrumentAccessibilityLabel, tapArea: tapArea) {
                 fiPill(background: EditFIStyleDefaultConstants.addInstrumentBackgroundColor) {
                     AddInstrumentPrompt(font: fiFont, actionFont: fiFont(weight: .medium), textColor: pillContentColor)
                 }
@@ -185,29 +185,6 @@ struct EditFIRow: View {
         case .brandOnly:
             EmptyView()
         }
-    }
-
-    /// The whole pill is the tap target, not just the pencil: a 20pt glyph is well under the 44pt
-    /// minimum and is the only affordance the buyer has to change what will be charged. The pill
-    /// itself is about 28pt tall, so when `growsToRowHeight` is set the tap area also grows into the row's
-    /// empty space above and below it, up to 44pt, without moving the pill. With the 48pt logo it gets the
-    /// full 44pt; with the brand mark hidden the row is only as tall as the pill, so the tap area stays the
-    /// size of the pill and never reaches the Pay Later line below.
-    private func editable(
-        label: String,
-        growsToRowHeight: Bool,
-        @ViewBuilder content: () -> some View
-    ) -> some View {
-        Button(action: onEdit) {
-            content()
-                .frame(maxHeight: growsToRowHeight ? EditFIStyleDefaultConstants.minimumTapTargetSide : nil)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Change payment method")
     }
 
     // MARK: - Subviews
@@ -325,6 +302,50 @@ struct EditFIRow: View {
     }
 }
 
+// MARK: - Tap Target
+
+extension EditFIRow {
+
+    /// The whole pill is the tap target, not just the pencil: a 20pt glyph is well under the 44pt
+    /// minimum and is the only affordance the buyer has to change what will be charged. The pill
+    /// itself is about 28pt tall, so `tapArea` grows the tap area into empty space around it without
+    /// moving the pill.
+    private func editable(
+        label: String,
+        tapArea: TapArea,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
+        let outset = tapArea.outset
+        return Button(action: onEdit) {
+            content()
+                .frame(maxHeight: tapArea == .rowHeight ? EditFIStyleDefaultConstants.minimumTapTargetSide : nil)
+                .padding(.top, outset.top)
+                .padding(.bottom, outset.bottom)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Change payment method")
+        // Takes the outset back out of the layout, so the tap area covers the empty space without moving anything.
+        .padding(.top, -outset.top)
+        .padding(.bottom, -outset.bottom)
+    }
+
+    /// The gap above the prompt and the container's bottom padding are empty in this state (Pay Later is hidden),
+    /// so the tap area covers both without reaching "PayPal" or leaving the component.
+    private var addInstrumentTapArea: TapArea {
+        .extended(
+            top: EditFIStyleDefaultConstants.belowLabelSpacing,
+            bottom: EditFIStyleGuard.dimension(
+                style.container?.verticalPadding,
+                default: EditFIStyleDefaultConstants.containerVerticalPadding
+            )
+        )
+    }
+}
+
 // MARK: - Accessibility Labels
 
 extension EditFIRow {
@@ -352,5 +373,26 @@ extension EditFIRow {
             parts.append(label ?? "Saved payment method")
         }
         return parts.joined(separator: ", ")
+    }
+}
+
+// MARK: - TapArea
+
+/// How far the pill's tap area reaches beyond the pill.
+private enum TapArea: Equatable {
+
+    /// Only the pill, when other rows sit right next to it.
+    case pill
+    /// Up to 44pt of the row's height, beside the brand mark. With the 48pt logo it gets the full 44pt; with the
+    /// brand mark hidden the row is only as tall as the pill, so it never reaches the Pay Later line below.
+    case rowHeight
+    /// Into empty space above and below the pill.
+    case extended(top: CGFloat, bottom: CGFloat)
+
+    var outset: (top: CGFloat, bottom: CGFloat) {
+        guard case let .extended(top, bottom) = self else {
+            return (0, 0)
+        }
+        return (top, bottom)
     }
 }
