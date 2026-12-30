@@ -169,14 +169,14 @@ class NextActionHandler_Tests: XCTestCase {
 
     func testDrive_fetchThrows_propagatesError() async {
         let handler = NextActionHandler(processingRetryDelayNanoseconds: 0) {
-            throw BTPaymentActionError.missingID
+            throw BTPaymentActionError.invalidResponse("Missing Payment Action id.")
         }
 
         do {
             _ = try await handler.drive()
             XCTFail("Expected error to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .missingID)
+            XCTAssertEqual(error as? BTPaymentActionError, .invalidResponse("Missing Payment Action id."))
         }
     }
 
@@ -350,14 +350,14 @@ class NextActionHandler_Tests: XCTestCase {
             fetchPaymentAction: {
                 BTPaymentAction(id: "pa-id", status: .requiresCustomerAction, nextAction: nextAction)
             },
-            resolveCustomerAction: { _ in throw BTPaymentActionError.cardinalChallengeFailed }
+            resolveCustomerAction: { _ in throw BTPaymentActionError.threeDSecureFailed("The challenge reported an error.") }
         )
 
         do {
             _ = try await handler.drive()
             XCTFail("Expected error to be thrown")
         } catch {
-            XCTAssertEqual(error as? BTPaymentActionError, .cardinalChallengeFailed)
+            XCTAssertEqual(error as? BTPaymentActionError, .threeDSecureFailed("The challenge reported an error."))
         }
     }
 }

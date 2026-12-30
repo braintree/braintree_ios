@@ -35,11 +35,12 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
         )
     }
 
-    func testResolve_threeDSecureAuthentication_missingBin_throwsDecodingFailure() {
+    func testResolve_threeDSecureAuthentication_missingBin_throwsInvalidResponse() {
         let json = BTJSON(value: ["__typename": "PaymentActionThreeDSecureInitiationAction"] as [String: Any])
 
         XCTAssertThrowsError(try registry.resolve(json: json)) { error in
-            XCTAssertEqual(error as? BTPaymentActionError, .decodingFailure)
+            XCTAssertEqual(error as? BTPaymentActionError, .invalidResponse("The device data collection next action is missing `bin`."))
+            XCTAssertTrue(error.localizedDescription.contains("bin"))
         }
     }
 
@@ -86,14 +87,26 @@ class BTPaymentActionNextActionRegistry_Tests: XCTestCase {
         )
     }
 
-    func testResolve_threeDSecureChallenge_missingRequiredField_throwsDecodingFailure() {
+    func testResolve_threeDSecureChallenge_missingChallengePayload_throwsInvalidResponse() {
         let json = BTJSON(value: [
             "__typename": "PaymentActionThreeDSecureChallengeAction",
             "acsUrl": "https://acs.example.com"
         ] as [String: Any])
 
         XCTAssertThrowsError(try registry.resolve(json: json)) { error in
-            XCTAssertEqual(error as? BTPaymentActionError, .decodingFailure)
+            XCTAssertEqual(error as? BTPaymentActionError, .invalidResponse("The challenge next action is missing `challengePayload`."))
+            XCTAssertTrue(error.localizedDescription.contains("challengePayload"))
+        }
+    }
+
+    func testResolve_threeDSecureChallenge_missingACSURL_namesTheMissingField() {
+        let json = BTJSON(value: [
+            "__typename": "PaymentActionThreeDSecureChallengeAction",
+            "challengePayload": "payload-data"
+        ] as [String: Any])
+
+        XCTAssertThrowsError(try registry.resolve(json: json)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("acsUrl"))
         }
     }
 

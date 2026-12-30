@@ -82,7 +82,7 @@ import BraintreeCore
     /// - Parameter request: The payment method details to submit — e.g. a `BTCreditCard`.
     /// - Returns: the resulting `BTPaymentActionResult`.
     /// - Throws: `BTPaymentActionError.clientTokenRequired` if this client was created with a
-    ///   tokenization key, `BTPaymentActionError.submitForPaymentActionAlreadyInProgress` if called while a
+    ///   tokenization key, `BTPaymentActionError.alreadyInProgress` if called while a
     ///   previous submit or `handleNextAction` call on this instance hasn't completed, or the
     ///   underlying network/decoding/3DS error.
     @MainActor
@@ -94,7 +94,7 @@ import BraintreeCore
         }
 
         guard !isHandlingNextAction else {
-            throw BTPaymentActionError.submitForPaymentActionAlreadyInProgress
+            throw BTPaymentActionError.alreadyInProgress
         }
 
         isHandlingNextAction = true
@@ -140,7 +140,7 @@ import BraintreeCore
     /// Payment Action was still settling server-side — wait briefly, then call `handleNextAction` again.
     /// - Returns: the resulting `BTPaymentActionResult`.
     /// - Throws: `BTPaymentActionError.clientTokenRequired` if this client was created with a
-    ///   tokenization key, `BTPaymentActionError.handleNextActionAlreadyInProgress` if called while a
+    ///   tokenization key, `BTPaymentActionError.alreadyInProgress` if called while a
     ///   previous submit or `handleNextAction` call on this instance hasn't completed, or the underlying
     ///   fetch/decoding/3DS error.
     @MainActor
@@ -150,7 +150,7 @@ import BraintreeCore
         }
 
         guard !isHandlingNextAction else {
-            throw BTPaymentActionError.handleNextActionAlreadyInProgress
+            throw BTPaymentActionError.alreadyInProgress
         }
 
         isHandlingNextAction = true
@@ -225,7 +225,7 @@ import BraintreeCore
     
     /// Drives a single recognized 3D Secure `nextAction` to completion via `threeDSecureProvider`,
     /// signaling the result to the server afterward.
-    /// - Throws: the underlying Cardinal/network error, or `BTPaymentActionError.decodingFailure` if
+    /// - Throws: the underlying Cardinal/network error, or `BTPaymentActionError.invalidResponse` if
     ///   called with `.unrecognized` (never done by `NextActionHandler`, which handles that case itself).
     func resolveCustomerAction(
         _ nextAction: BTNextAction,
@@ -252,7 +252,7 @@ import BraintreeCore
 
         case .threeDSecureChallenge(let challenge):
             guard let mpiTransactionID = challenge.mpiTransactionID else {
-                throw BTPaymentActionError.missingMPITransactionID
+                throw BTPaymentActionError.threeDSecureFailed("Missing challenge transaction ID.")
             }
 
             let outcome: BTPaymentActionThreeDSecureProvider.ChallengeOutcome
@@ -262,9 +262,9 @@ import BraintreeCore
                     payload: challenge.challengePayload
                 )
             } catch {
-                // Only Cardinal's `.error` counts as a challenge failure for analytics — other thrown
-                // errors still surface via `verify:failed`.
-                if case BTPaymentActionError.cardinalChallengeFailed = error {
+                // A 3DS failure while presenting the challenge counts as a challenge failure for analytics —
+                // other thrown errors (a timeout, foreground required) still surface via `verify:*` only.
+                if case BTPaymentActionError.threeDSecureFailed = error {
                     apiClient.sendAnalyticsEvent(BTPaymentActionAnalytics.challengeFailed, errorDescription: error.localizedDescription)
                 }
                 throw error
@@ -293,19 +293,19 @@ import BraintreeCore
                 case .timedOut:
                     apiClient.sendAnalyticsEvent(
                         BTPaymentActionAnalytics.verifyFailed,
-                        errorDescription: BTPaymentActionError.cardinalChallengeTimedOut.localizedDescription
+                        errorDescription: BTPaymentActionError.threeDSecureTimedOut.localizedDescription
                     )
                 }
                 return .abandoned
             }
 
         case .unrecognized:
-            throw BTPaymentActionError.decodingFailure
+            throw BTPaymentActionError.invalidResponse("Unrecognized next action.")
         }
     }
 
     /// Fetches configuration and constructs a fresh `BTPaymentActionThreeDSecureProvider`.
-    /// - Throws: `BTPaymentActionError.missingCardinalAuthenticationJWT` if this merchant's
+    /// - Throws: `BTPaymentActionError.threeDSecureNotConfigured` if this merchant's
     ///   configuration has no Cardinal authentication JWT.
     func makeThreeDSecureProvider() async throws -> BTPaymentActionThreeDSecureProvider {
         let configuration = try await apiClient.fetchOrReturnRemoteConfiguration()

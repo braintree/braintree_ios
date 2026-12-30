@@ -31,15 +31,15 @@ struct BTPaymentAction: Equatable {
 
     /// Parses a `paymentAction { ... }` selection shared across `setPaymentActionPaymentMethod`,
     /// `getPaymentAction`, and `signalCustomerActionComplete`.
-    /// - Throws: `BTPaymentActionError.missingID` / `.missingStatus` if those required fields are absent,
-    ///   or `BTPaymentActionError.decodingFailure` if a recognized `nextAction` is missing required fields.
+    /// - Throws: `BTPaymentActionError.invalidResponse` / `.invalidResponse` if those required fields are absent,
+    ///   or `BTPaymentActionError.invalidResponse` if a recognized `nextAction` is missing required fields.
     init(json: BTJSON) throws {
         guard let id = json["id"].asString(), !id.isEmpty else {
-            throw BTPaymentActionError.missingID
+            throw BTPaymentActionError.invalidResponse("Missing Payment Action id.")
         }
 
         guard let statusString = json["status"].asString(), !statusString.isEmpty else {
-            throw BTPaymentActionError.missingStatus
+            throw BTPaymentActionError.invalidResponse("Missing Payment Action status.")
         }
 
         self.id = id

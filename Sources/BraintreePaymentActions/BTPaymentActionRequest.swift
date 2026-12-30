@@ -7,11 +7,12 @@ import Foundation
     
     // MARK: - Initializer
     
-    public override init() {}
+    /// Internal so a request can only be created through a subclass such as `BTCreditCard`.
+    override init() {}
     
     /// The payment method payload for the `setPaymentActionPaymentMethod` GraphQL mutation's
     /// `paymentMethod` field. Each subclass is responsible for overriding this and encoding its own shape.
     func paymentMethodParameters() throws -> any Encodable {
-        throw BTPaymentActionError.missingParameters
+        preconditionFailure("BTPaymentActionRequest subclasses must override paymentMethodParameters()")
     }
 }
