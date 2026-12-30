@@ -8,12 +8,14 @@ import UIKit
 /// - `.instrument` — the art PayPal returns, then `••1234` for a regular card or bank account and
 ///   the label for anything else (PayPal Credit, PayPal balance, Pay in 4, ...), plus the edit pencil
 /// - `.displayOnly` — buyer email + edit pencil (no-FI-but-email fallback)
+/// - `.addInstrumentRequired` — a warning icon and "To continue, add a card", which opens the edit flow
 /// - `.brandOnly` — PayPal brand mark only, when there is no FI or email to show
 struct EditFIRow: View {
 
     enum Content: Equatable {
         case instrument(PayPalSavedPaymentMethod)
         case displayOnly(email: String, isEditable: Bool)
+        case addInstrumentRequired
         case brandOnly
     }
 
@@ -31,6 +33,10 @@ struct EditFIRow: View {
     }
 
     private var fiFont: Font {
+        fiFont(weight: .regular)
+    }
+
+    private func fiFont(weight: Font.Weight) -> Font {
         PayPalSavedPaymentMethodFont.font(
             size: EditFIStyleGuard.fontSize(
                 style.container?.fundingInstrument?.textFontSize,
@@ -38,7 +44,8 @@ struct EditFIRow: View {
                 default: EditFIStyleDefaultConstants.fundingInstrumentTextFontSize
             ),
             dynamicTypeSize: dynamicTypeSize,
-            name: style.componentAppearance?.fontName
+            name: style.componentAppearance?.fontName,
+            weight: weight
         )
     }
 
@@ -59,6 +66,16 @@ struct EditFIRow: View {
     // MARK: - Body
 
     var body: some View {
+        if content == .addInstrumentRequired, showsBrandMark {
+            addInstrumentLayout
+        } else {
+            fittingLayout
+        }
+    }
+
+    // MARK: - Layouts
+
+    @ViewBuilder private var fittingLayout: some View {
         // At large accessibility text sizes the brand mark and the pill no longer fit side by side;
         // stacking keeps the funding instrument legible instead of truncating it.
         if #available(iOS 16, *) {
@@ -73,19 +90,30 @@ struct EditFIRow: View {
         }
     }
 
-    // MARK: - Layouts
+    /// The prompt sits under "PayPal" at every text size, like the Pay Later line, and wraps instead of moving
+    /// below the badge.
+    private var addInstrumentLayout: some View {
+        HStack(spacing: 0) {
+            PayPalBrandCluster(style: style) {
+                fiCluster(tapArea: addInstrumentTapArea)
+            }
+            Spacer(minLength: 0)
+        }
+    }
 
     private var sideBySideLayout: some View {
         HStack(spacing: 0) {
             if showsBrandMark {
                 brandCluster
             }
-            fiCluster
+            fiCluster(tapArea: .rowHeight)
                 .padding(.leading, showsBrandMark ? fundingInstrumentGap : 0)
 
             // Keep the cluster left-aligned; the pill hugs the brand mark.
             Spacer(minLength: 0)
         }
+        // Sizes the row to its tallest item, so the pill's tap area can fill the row without making it taller.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var stackedLayout: some View {
@@ -99,17 +127,18 @@ struct EditFIRow: View {
             }
             if content != .brandOnly {
                 HStack(spacing: 0) {
-                    fiCluster
+                    // The pill has its own row here, so a taller tap area would reach the rows around it.
+                    fiCluster(tapArea: .pill)
                     Spacer(minLength: 0)
                 }
             }
         }
     }
 
-    @ViewBuilder private var fiCluster: some View {
+    @ViewBuilder private func fiCluster(tapArea: TapArea) -> some View {
         switch content {
         case .instrument(let summary):
-            editable(label: fiAccessibilityLabel(for: summary)) {
+            editable(label: fiAccessibilityLabel(for: summary), tapArea: tapArea) {
                 fiPill {
                     HStack(spacing: EditFIStyleDefaultConstants.fundingInstrumentViewEditSpacing) {
                         HStack(spacing: EditFIStyleDefaultConstants.fundingInstrumentViewGroupSpacing) {
@@ -141,42 +170,21 @@ struct EditFIRow: View {
             }
 
             if isEditable {
-                editable(label: email) { pill }
+                editable(label: emailAccessibilityLabel(email), tapArea: tapArea) { pill }
             } else {
                 pill
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(emailAccessibilityLabel(email))
+            }
+        case .addInstrumentRequired:
+            editable(label: addInstrumentAccessibilityLabel, tapArea: tapArea) {
+                fiPill(background: EditFIStyleDefaultConstants.addInstrumentBackgroundColor) {
+                    AddInstrumentPrompt(font: fiFont, actionFont: fiFont(weight: .medium), textColor: pillContentColor)
+                }
             }
         case .brandOnly:
             EmptyView()
         }
-    }
-
-    /// The whole pill is the tap target, not just the pencil: a 20pt glyph is well under the 44pt
-    /// minimum and is the only affordance the buyer has to change what will be charged.
-    private func editable(label: String, @ViewBuilder content: () -> some View) -> some View {
-        Button(action: onEdit) {
-            content()
-        }
-        .buttonStyle(.plain)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Change payment method")
-    }
-
-    /// Names PayPal when the brand mark is hidden, and never reads an empty label. Internal for testing.
-    func fiAccessibilityLabel(for summary: PayPalSavedPaymentMethod) -> String {
-        let label = summary.label.flatMap { $0.isEmpty ? nil : $0 }
-        var parts = showsBrandMark ? [] : ["PayPal"]
-
-        if showsLastDigits(summary), let lastDigits = summary.lastDigits {
-            // Spaced so VoiceOver reads each digit instead of one number.
-            let spokenDigits = lastDigits.map(String.init).joined(separator: " ")
-            parts += [label, "ending in \(spokenDigits)"].compactMap { $0 }
-        } else {
-            parts.append(label ?? "Saved payment method")
-        }
-        return parts.joined(separator: ", ")
     }
 
     // MARK: - Subviews
@@ -185,17 +193,18 @@ struct EditFIRow: View {
         PayPalBrandCluster(style: style)
     }
 
-    /// The rounded pill wrapping the FI content + edit pencil. Fixed values — not merchant-configurable.
-    private func fiPill<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    /// The rounded pill wrapping the FI content + edit pencil, or the add-card prompt. Fixed, not merchant-configurable.
+    private func fiPill<Content: View>(
+        background: UIColor = EditFIStyleDefaultConstants.fundingInstrumentBackgroundColor,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
         content()
             .padding(.horizontal, EditFIStyleDefaultConstants.fundingInstrumentHorizontalPadding)
             .padding(.vertical, EditFIStyleDefaultConstants.fundingInstrumentVerticalPadding)
-            .background(pillBackground)
-    }
-
-    private var pillBackground: some View {
-        RoundedRectangle(cornerRadius: EditFIStyleDefaultConstants.fundingInstrumentCornerRadius)
-            .fill(Color(uiColor: EditFIStyleDefaultConstants.fundingInstrumentBackgroundColor))
+            .background(
+                RoundedRectangle(cornerRadius: EditFIStyleDefaultConstants.fundingInstrumentCornerRadius)
+                    .fill(Color(uiColor: background))
+            )
     }
 
     /// The FI art. While it loads the frame stays blank so the glyph doesn't flash before the art arrives.
@@ -290,5 +299,100 @@ struct EditFIRow: View {
             return nil
         }
         return summary.type == .bank ? "BankFundingIcon" : "CardFundingIcon"
+    }
+}
+
+// MARK: - Tap Target
+
+extension EditFIRow {
+
+    /// The whole pill is the tap target, not just the pencil: a 20pt glyph is well under the 44pt
+    /// minimum and is the only affordance the buyer has to change what will be charged. The pill
+    /// itself is about 28pt tall, so `tapArea` grows the tap area into empty space around it without
+    /// moving the pill.
+    private func editable(
+        label: String,
+        tapArea: TapArea,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
+        let outset = tapArea.outset
+        return Button(action: onEdit) {
+            content()
+                .frame(maxHeight: tapArea == .rowHeight ? EditFIStyleDefaultConstants.minimumTapTargetSide : nil)
+                .padding(.top, outset.top)
+                .padding(.bottom, outset.bottom)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Change payment method")
+        // Takes the outset back out of the layout, so the tap area covers the empty space without moving anything.
+        .padding(.top, -outset.top)
+        .padding(.bottom, -outset.bottom)
+    }
+
+    /// The gap above the prompt and the container's bottom padding are empty in this state (Pay Later is hidden),
+    /// so the tap area covers both without reaching "PayPal" or leaving the component.
+    private var addInstrumentTapArea: TapArea {
+        .extended(
+            top: EditFIStyleDefaultConstants.belowLabelSpacing,
+            bottom: EditFIStyleGuard.dimension(
+                style.container?.verticalPadding,
+                default: EditFIStyleDefaultConstants.containerVerticalPadding
+            )
+        )
+    }
+}
+
+// MARK: - Accessibility Labels
+
+extension EditFIRow {
+
+    /// Names PayPal when the brand mark is hidden, like `fiAccessibilityLabel`. Internal for testing.
+    var addInstrumentAccessibilityLabel: String {
+        showsBrandMark ? AddInstrumentPrompt.text : "PayPal, \(AddInstrumentPrompt.text)"
+    }
+
+    /// Names PayPal when the brand mark is hidden, like `fiAccessibilityLabel`. Internal for testing.
+    func emailAccessibilityLabel(_ email: String) -> String {
+        showsBrandMark ? email : "PayPal, \(email)"
+    }
+
+    /// Names PayPal when the brand mark is hidden, and never reads an empty label. Internal for testing.
+    func fiAccessibilityLabel(for summary: PayPalSavedPaymentMethod) -> String {
+        let label = summary.label.flatMap { $0.isEmpty ? nil : $0 }
+        var parts = showsBrandMark ? [] : ["PayPal"]
+
+        if showsLastDigits(summary), let lastDigits = summary.lastDigits {
+            // Spaced so VoiceOver reads each digit instead of one number.
+            let spokenDigits = lastDigits.map(String.init).joined(separator: " ")
+            parts += [label, "ending in \(spokenDigits)"].compactMap { $0 }
+        } else {
+            parts.append(label ?? "Saved payment method")
+        }
+        return parts.joined(separator: ", ")
+    }
+}
+
+// MARK: - TapArea
+
+/// How far the pill's tap area reaches beyond the pill.
+private enum TapArea: Equatable {
+
+    /// Only the pill, when other rows sit right next to it.
+    case pill
+    /// Up to 44pt of the row's height, beside the brand mark. With the 48pt logo it gets the full 44pt; with the
+    /// brand mark hidden the row is only as tall as the pill, so it never reaches the Pay Later line below.
+    case rowHeight
+    /// Into empty space above and below the pill.
+    case extended(top: CGFloat, bottom: CGFloat)
+
+    var outset: (top: CGFloat, bottom: CGFloat) {
+        guard case let .extended(top, bottom) = self else {
+            return (0, 0)
+        }
+        return (top, bottom)
     }
 }

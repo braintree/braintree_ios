@@ -104,6 +104,22 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
         XCTAssertEqual(row.fiAccessibilityLabel(for: fi), "PayPal, Visa, ending in 1 2 3 4")
     }
 
+    /// An email, editable or not, gets the same "PayPal, " prefix as a card when the brand mark is hidden.
+    func testEmailAccessibilityLabel_namesPayPalOnlyWhenTheBrandMarkIsHidden() {
+        let email = "buyer@example.com"
+        let hiddenBrand = PayPalSavedPaymentMethodViewStyle(showPayPalLogo: false, showPayPalLabel: false)
+
+        for isEditable in [true, false] {
+            let content = EditFIRow.Content.displayOnly(email: email, isEditable: isEditable)
+
+            XCTAssertEqual(row(content).emailAccessibilityLabel(email), email)
+            XCTAssertEqual(
+                EditFIRow(content: content, style: hiddenBrand, onEdit: {}).emailAccessibilityLabel(email),
+                "PayPal, buyer@example.com"
+            )
+        }
+    }
+
     // MARK: - Credit messaging
 
     private func creditRow(learnMoreText: String? = "Learn more", linkColor: UIColor? = nil) -> CreditMessagingRow {
@@ -150,6 +166,7 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
             .instrument(try instrument()),
             .displayOnly(email: "buyer@example.com", isEditable: true),
             .displayOnly(email: "buyer@example.com", isEditable: false),
+            .addInstrumentRequired,
             .brandOnly
         ]
 
@@ -192,5 +209,129 @@ final class PayPalSavedPaymentMethodRows_RenderTests: SavedPaymentMethodRenderTe
     func testRender_longLabelTruncatesWithoutTrapping() throws {
         let fi = try instrument(label: String(repeating: "Very Long Bank Name ", count: 10))
         try render(row(.instrument(fi)), typeSize: .accessibility5)
+    }
+
+    // MARK: - Tap target
+
+    func testEditTapArea_withTheLogo_doesNotGrowTheRow() throws {
+        XCTAssertEqual(rowHeight(row(.instrument(try instrument()))), EditFIStyleDefaultConstants.payPalLogoSide)
+        XCTAssertEqual(
+            rowHeight(row(.displayOnly(email: "buyer@example.com", isEditable: true))),
+            EditFIStyleDefaultConstants.payPalLogoSide
+        )
+    }
+
+    /// Without the brand mark the row is only as tall as the ~28pt pill and must stay that way.
+    func testEditTapArea_withTheBrandMarkHidden_doesNotGrowTheRow() throws {
+        let style = PayPalSavedPaymentMethodViewStyle(showPayPalLogo: false, showPayPalLabel: false)
+        let height = rowHeight(EditFIRow(content: .instrument(try instrument()), style: style, onEdit: {}))
+
+        XCTAssertLessThan(height, EditFIStyleDefaultConstants.minimumTapTargetSide)
+    }
+
+    /// Stacked, the pill has its own row below the brand mark, so it gets no extra tap height.
+    func testEditTapArea_whenStacked_doesNotGrowThePillRow() throws {
+        let height = rowHeight(row(.instrument(try instrument())), width: 120)
+        let brandMarkAndSpacing = EditFIStyleDefaultConstants.payPalLogoSide + EditFIStyleDefaultConstants.stackedLayoutSpacing
+
+        XCTAssertGreaterThan(height, brandMarkAndSpacing)
+        XCTAssertLessThan(height - brandMarkAndSpacing, EditFIStyleDefaultConstants.minimumTapTargetSide)
+    }
+
+    /// A row already on screen must shrink back when the brand mark is hidden or the text gets smaller,
+    /// rather than keeping the height its tap area had before.
+    func testEditTapArea_onScreen_letsTheRowShrinkAgain() throws {
+        let fi = try instrument()
+        let hiddenBrand = PayPalSavedPaymentMethodViewStyle(showPayPalLogo: false, showPayPalLabel: false)
+        let withLogo = EditFIRow(content: .instrument(fi), style: PayPalSavedPaymentMethodViewStyle(), onEdit: {})
+        let withoutBrand = EditFIRow(content: .instrument(fi), style: hiddenBrand, onEdit: {})
+        let pillHeight = rowHeight(withoutBrand)
+
+        let host = HostedRow(withLogo)
+        defer { host.tearDown() }
+        XCTAssertEqual(host.height, EditFIStyleDefaultConstants.payPalLogoSide)
+
+        host.show(withoutBrand)
+        XCTAssertEqual(host.height, pillHeight, "hiding the brand mark")
+
+        host.show(withoutBrand, typeSize: .xxxLarge)
+        XCTAssertGreaterThan(host.height, pillHeight)
+        host.show(withoutBrand)
+        XCTAssertEqual(host.height, pillHeight, "making the text smaller")
+    }
+
+    private func rowHeight(_ row: EditFIRow, width: CGFloat = 393) -> CGFloat {
+        let host = HostedRow(row, width: width)
+        defer { host.tearDown() }
+        return host.height
+    }
+
+    // MARK: - Add instrument required
+
+    func testAddInstrumentMessage_underlinesOnlyTheAction() {
+        let message = AddInstrumentPrompt(font: .body, actionFont: .body.weight(.medium), textColor: .black).message
+
+        XCTAssertEqual(String(message.characters), "To continue, add a card")
+        for run in message.runs {
+            let text = String(message[run.range].characters)
+            XCTAssertEqual(run.underlineStyle, text == "add a card" ? .single : nil, text)
+        }
+    }
+
+    /// The prompt goes under "PayPal" instead of beside it, so the row is taller than the brand mark alone.
+    func testAddInstrumentRow_withTheBrandMark_putsThePromptUnderTheLabel() {
+        let brandOnly = rowHeight(row(.brandOnly))
+        let addInstrument = rowHeight(row(.addInstrumentRequired))
+
+        XCTAssertEqual(brandOnly, EditFIStyleDefaultConstants.payPalLogoSide)
+        XCTAssertGreaterThan(addInstrument, brandOnly)
+    }
+
+    func testAddInstrumentAccessibilityLabel_namesPayPalOnlyWhenTheBrandMarkIsHidden() {
+        let hiddenBrand = PayPalSavedPaymentMethodViewStyle(showPayPalLogo: false, showPayPalLabel: false)
+
+        XCTAssertEqual(row(.addInstrumentRequired).addInstrumentAccessibilityLabel, "To continue, add a card")
+        XCTAssertEqual(
+            EditFIRow(content: .addInstrumentRequired, style: hiddenBrand, onEdit: {}).addInstrumentAccessibilityLabel,
+            "PayPal, To continue, add a card"
+        )
+    }
+}
+
+/// Keeps one hosting controller on screen across updates, so the row keeps its identity and any state,
+/// like it does in an app when the merchant changes the style.
+@MainActor
+private final class HostedRow {
+
+    private let host: UIHostingController<AnyView>
+    private let window: UIWindow
+    private let width: CGFloat
+
+    init(_ row: some View, width: CGFloat = 393) {
+        self.width = width
+        host = UIHostingController(rootView: AnyView(EmptyView()))
+        if #available(iOS 16.4, *) {
+            host.safeAreaRegions = []
+        }
+        window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: 400))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        show(row)
+    }
+
+    var height: CGFloat {
+        host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
+    }
+
+    func show(_ row: some View, typeSize: DynamicTypeSize = .large) {
+        host.rootView = AnyView(row.dynamicTypeSize(typeSize).frame(width: width))
+        for _ in 0..<2 {
+            host.view.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+    }
+
+    func tearDown() {
+        window.isHidden = true
     }
 }

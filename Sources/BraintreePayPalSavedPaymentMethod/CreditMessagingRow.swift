@@ -21,6 +21,14 @@ struct CreditMessagingRow: View {
         style.container?.creditMessaging?.linkColor.map { Color(uiColor: $0) }
     }
 
+    /// The "Learn more" text and URL, or `nil` when either is missing and the message has no link.
+    private var learnMoreLink: (text: String, url: URL)? {
+        guard let learnMoreText, !learnMoreText.isEmpty, let learnMoreURL else {
+            return nil
+        }
+        return (learnMoreText, learnMoreURL)
+    }
+
     private var fontSize: CGFloat {
         EditFIStyleGuard.fontSize(
             style.container?.creditMessaging?.fontSize,
@@ -32,6 +40,18 @@ struct CreditMessagingRow: View {
     // MARK: - Body
 
     var body: some View {
+        if learnMoreLink != nil {
+            // VoiceOver reads the row as one element and only exposes an inline link through the Links rotor,
+            // so without this a buyer isn't told "Learn more" can be opened. Double-tapping the row opens it.
+            messageText
+                .accessibilityAddTraits(.isLink)
+                .accessibilityAction { onLearnMore() }
+        } else {
+            messageText
+        }
+    }
+
+    private var messageText: some View {
         Text(attributedMessage)
             .font(font(weight: .regular))
             .fixedSize(horizontal: false, vertical: true)
@@ -53,12 +73,12 @@ struct CreditMessagingRow: View {
         var text = AttributedString(message)
         text.foregroundColor = style.resolvedTextColor
 
-        guard let learnMoreText, !learnMoreText.isEmpty, let url = learnMoreURL else {
+        guard let learnMoreLink else {
             return text
         }
 
-        var link = AttributedString(learnMoreText)
-        link.link = url
+        var link = AttributedString(learnMoreLink.text)
+        link.link = learnMoreLink.url
         link.foregroundColor = learnMoreColor ?? style.resolvedTextColor
         link.font = font(weight: .medium)
 

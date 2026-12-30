@@ -295,4 +295,51 @@ final class PayPalSavedPaymentMethodClient_Tests: XCTestCase {
 
         XCTAssertEqual(mockPayPalClient.tokenizeCallCount, 0)
     }
+
+    // MARK: - Add instrument required
+
+    /// The error is built by `BraintreeCore`'s real GraphQL parser from the response Braintree's GraphQL API
+    /// sends for a PayPal error reason, so this covers how the reason actually reaches the module.
+    func testIsAddInstrumentRequired_readsPayPalsReasonFromTheGraphQLError() throws {
+        XCTAssertTrue(PayPalSavedPaymentMethodClient.isAddInstrumentRequired(
+            try BraintreeGraphQLError.make(reason: "ADD_INSTRUMENT_REQUIRED", inputPath: ["input"])
+        ))
+        XCTAssertTrue(PayPalSavedPaymentMethodClient.isAddInstrumentRequired(
+            try BraintreeGraphQLError.make(reason: "ADD_INSTRUMENT_REQUIRED", inputPath: nil)
+        ))
+    }
+
+    func testIsAddInstrumentRequired_isFalseForOtherErrors() throws {
+        XCTAssertFalse(PayPalSavedPaymentMethodClient.isAddInstrumentRequired(
+            try BraintreeGraphQLError.make(reason: "INVALID_BILLING_AGREEMENT_ID", inputPath: ["input", "paymentMethodIdJwt"])
+        ))
+        XCTAssertFalse(PayPalSavedPaymentMethodClient.isAddInstrumentRequired(
+            try BraintreeGraphQLError.make(reason: "An internal error occurred.", inputPath: nil, errorClass: "INTERNAL")
+        ))
+        XCTAssertFalse(PayPalSavedPaymentMethodClient.isAddInstrumentRequired(NSError(domain: "com.example.error", code: 1)))
+        XCTAssertFalse(PayPalSavedPaymentMethodClient.isAddInstrumentRequired(PayPalSavedPaymentMethodError.emptyBodyReturned))
+    }
+}
+
+/// Builds the error `BraintreeCore` returns for a Braintree GraphQL API error that carries a PayPal reason.
+enum BraintreeGraphQLError {
+
+    static func make(reason: String, inputPath: [String]?, errorClass: String = "VALIDATION") throws -> Error {
+        var extensions: [String: Any] = [
+            "errorClass": errorClass,
+            "errorType": errorClass == "VALIDATION" ? "user_error" : "internal"
+        ]
+        extensions["inputPath"] = inputPath
+        let body = BTJSON(
+            value: [
+                "data": ["paypalFundingInstrumentDetails": NSNull()],
+                "errors": [["message": reason, "extensions": extensions]],
+                "extensions": ["requestId": "fake-request-id"]
+            ] as [String: Any]
+        )
+        let token = try BTClientToken(clientToken: TestClientTokenFactory.token(withVersion: 3))
+        let url = try XCTUnwrap(URL(string: "https://example.com/graphql"))
+        let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+        return BTGraphQLHTTP(authorization: token).parseErrors(body: body, response: response)
+    }
 }

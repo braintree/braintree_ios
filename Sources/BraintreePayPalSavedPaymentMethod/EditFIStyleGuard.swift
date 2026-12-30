@@ -32,6 +32,24 @@ enum EditFIStyleDefaultConstants {
     static let fundingInstrumentHorizontalPadding: CGFloat = 8
     static let fundingInstrumentVerticalPadding: CGFloat = 4
 
+    /// The "To continue, add a card" pill, shown when PayPal needs the buyer to add a funding instrument.
+    static let addInstrumentBackgroundColor = UIColor(
+        red: 255 / 255,
+        green: 245 / 255,
+        blue: 225 / 255,
+        alpha: 1
+    )
+    static let addInstrumentIconColor = UIColor(
+        red: 170 / 255,
+        green: 113 / 255,
+        blue: 0,
+        alpha: 1
+    )
+    static let addInstrumentIconSide: CGFloat = 20
+    static let addInstrumentIconSpacing: CGFloat = 8
+    /// Gap between the "PayPal" label and the add-card prompt below it.
+    static let belowLabelSpacing: CGFloat = 6
+
     static let cardIconCornerRadius: CGFloat = 3
     static let cardIconBorderColor = UIColor(white: 0.8, alpha: 1)
     static let cardIconBorderWidth: CGFloat = 0.71
@@ -45,6 +63,9 @@ enum EditFIStyleDefaultConstants {
     static let fundingInstrumentViewEditSpacing: CGFloat = 8
 
     static let payPalLogoSide: CGFloat = 48
+
+    /// Apple's minimum tap target height for the edit pill.
+    static let minimumTapTargetSide: CGFloat = 44
 
     /// Gap between the brand mark and the pill once they stack at large text sizes.
     static let stackedLayoutSpacing: CGFloat = 6

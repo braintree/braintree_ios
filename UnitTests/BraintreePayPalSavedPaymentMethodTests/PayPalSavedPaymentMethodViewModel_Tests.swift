@@ -79,6 +79,20 @@ final class PayPalSavedPaymentMethodViewModel_Tests: XCTestCase {
         )
     }
 
+    private func makeSUTShowingTheAddCardPrompt(
+        completion: @escaping (BTPayPalAccountNonce?, Error?) -> Void = { _, _ in }
+    ) async throws -> PayPalSavedPaymentMethodViewModel {
+        mockAPIClient.cannedResponseError = try BraintreeGraphQLError.make(
+            reason: "ADD_INSTRUMENT_REQUIRED",
+            inputPath: ["input"]
+        ) as NSError
+        let sut = makeSUT(completion: completion)
+        sut.onAppear(request: makeRequest(), showCreditMessaging: false)
+        await settle(sut)
+        XCTAssertEqual(sut.fiState, .addInstrumentRequired)
+        return sut
+    }
+
     /// Awaits the tasks the view model has started. The edit starts the post-edit refetch, so it is awaited last.
     private func settle(_ sut: PayPalSavedPaymentMethodViewModel) async {
         await sut.fiFetchTask?.value
@@ -715,6 +729,121 @@ final class PayPalSavedPaymentMethodViewModel_Tests: XCTestCase {
         XCTAssertEqual(render.shownContent, "hidden")
         XCTAssertEqual(render.renderedEditTag, false)
         XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(PayPalSavedPaymentMethodAnalytics.fundingInstrumentPresented))
+    }
+
+    // MARK: - Add instrument required
+
+    func testOnAppear_whenPayPalAsksToAddAnInstrument_showsTheAddCardPromptWithoutPayLaterOrAFailure() async throws {
+        mockAPIClient.cannedResponseError = try BraintreeGraphQLError.make(
+            reason: "ADD_INSTRUMENT_REQUIRED",
+            inputPath: ["input"]
+        ) as NSError
+        let sut = makeSUT()
+
+        sut.onAppear(request: makeRequest(), showCreditMessaging: true)
+        await settle(sut)
+
+        XCTAssertEqual(sut.fiState, .addInstrumentRequired)
+        XCTAssertFalse(sut.showsCreditMessaging)
+        XCTAssertNil(sut.visibleCreditMessage)
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(PayPalSavedPaymentMethodAnalytics.fundingInstrumentFailed))
+    }
+
+    func testFIDidRender_whenTheAddCardPromptShows_sendsItAsTheShownContentWithTheEditTag() async throws {
+        mockAPIClient.cannedResponseError = try BraintreeGraphQLError.make(
+            reason: "ADD_INSTRUMENT_REQUIRED",
+            inputPath: ["input"]
+        ) as NSError
+        let sut = makeSUT()
+        sut.onAppear(request: makeRequest(), showCreditMessaging: false)
+        await settle(sut)
+
+        sut.fiDidRender(style: PayPalSavedPaymentMethodViewStyle())
+
+        let render = try XCTUnwrap(mockAPIClient.postedAnalyticsEventTags[PayPalSavedPaymentMethodAnalytics.renderPresented])
+        XCTAssertEqual(render.shownContent, "add_instrument_required")
+        XCTAssertEqual(render.renderedEditTag, true)
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(PayPalSavedPaymentMethodAnalytics.fundingInstrumentPresented))
+    }
+
+    /// Unlike a failed refetch, which keeps what is shown, PayPal asking for an instrument replaces it: the FI on
+    /// screen can no longer be charged.
+    func testOnAppear_whenARefetchAsksToAddAnInstrument_replacesTheFIShown() async throws {
+        mockAPIClient.cannedResponseBody = Self.instrumentResponse()
+        let sut = makeSUT()
+        sut.onAppear(request: makeRequest(), showCreditMessaging: false)
+        await settle(sut)
+
+        mockAPIClient.cannedResponseBody = nil
+        mockAPIClient.cannedResponseError = try BraintreeGraphQLError.make(
+            reason: "ADD_INSTRUMENT_REQUIRED",
+            inputPath: ["input"]
+        ) as NSError
+        sut.onAppear(request: makeRequest(), showCreditMessaging: false)
+        await settle(sut)
+
+        XCTAssertEqual(sut.fiState, .addInstrumentRequired)
+    }
+
+    /// Tapping the prompt runs the same edit as the pencil, and the return and refetch work as they do from a card.
+    func testEdit_fromTheAddCardPrompt_runsTheEditAndShowsTheCardAddedAfterReturning() async throws {
+        var receivedNonce: BTPayPalAccountNonce?
+        let sut = try await makeSUTShowingTheAddCardPrompt { nonce, _ in receivedNonce = nonce }
+        let payPalClient = try injectPayPalClient(nonce: "fake-nonce", orderID: "fake-order-id")
+        mockAPIClient.cannedResponseError = nil
+        mockAPIClient.cannedResponseBody = Self.instrumentResponse(label: "Mastercard", lastDigits: "4444")
+
+        sut.editTapped(checkoutRequest: BTPayPalCheckoutRequest(amount: "1"), request: makeRequest())
+        sut.editLoaderDidAppear()
+        sut.appReturnedToForeground()
+        await settle(sut)
+        sut.editLoaderDidDismiss()
+
+        XCTAssertEqual(payPalClient.tokenizeCallCount, 1)
+        XCTAssertEqual(payPalClient.editBillingAgreementDuringTokenize, true)
+        XCTAssertTrue(mockAPIClient.postedAnalyticsEvents.contains(PayPalSavedPaymentMethodAnalytics.fundingInstrumentEditSelected))
+        XCTAssertEqual(receivedNonce?.nonce, "fake-nonce")
+        let input = (mockAPIClient.lastPOSTParameters?["variables"] as? [String: Any])?["input"] as? [String: Any]
+        XCTAssertEqual(input?["fundingInstrumentType"] as? String, "FI_FROM_APPROVED_CHECKOUT")
+        XCTAssertEqual(input?["orderId"] as? String, "fake-order-id")
+        guard case .instrument(let summary) = sut.fiState else {
+            return XCTFail("Expected .instrument, got \(sut.fiState)")
+        }
+        XCTAssertEqual(summary.lastDigits, "4444")
+        XCTAssertFalse(sut.showsCreditMessaging)
+
+        // A re-appear after the edit must not bring the prompt back.
+        sut.onAppear(request: makeRequest(), showCreditMessaging: false)
+        await settle(sut)
+        XCTAssertEqual(sut.fiState, .instrument(summary))
+    }
+
+    func testEdit_fromTheAddCardPrompt_whenTheBuyerCancels_keepsThePromptAndDeliversTheError() async throws {
+        var receivedError: Error?
+        let sut = try await makeSUTShowingTheAddCardPrompt { _, error in receivedError = error }
+        let cancel = NSError(domain: "com.example.error", code: 1)
+        try injectPayPalClient(error: cancel)
+
+        sut.editTapped(checkoutRequest: BTPayPalCheckoutRequest(amount: "1"), request: makeRequest())
+        sut.editLoaderDidAppear()
+        await settle(sut)
+        sut.editLoaderDidDismiss()
+
+        XCTAssertEqual(receivedError as NSError?, cancel)
+        XCTAssertEqual(sut.fiState, .addInstrumentRequired)
+        XCTAssertFalse(sut.isEditing)
+    }
+
+    /// If the buyer returns without adding a card, PayPal still asks for one, so the prompt comes back.
+    func testEdit_whenTheRefetchStillAsksToAddAnInstrument_showsThePromptAgain() async throws {
+        let sut = try await makeSUTShowingTheAddCardPrompt()
+        try injectPayPalClient(nonce: "fake-nonce", orderID: "fake-order-id")
+
+        sut.editTapped(checkoutRequest: BTPayPalCheckoutRequest(amount: "1"), request: makeRequest())
+        await settle(sut)
+
+        XCTAssertEqual(sut.fiState, .addInstrumentRequired)
+        XCTAssertFalse(mockAPIClient.postedAnalyticsEvents.contains(PayPalSavedPaymentMethodAnalytics.fundingInstrumentFailed))
     }
 
     func testFIDidRender_whileLoading_sendsNoEvent() {
