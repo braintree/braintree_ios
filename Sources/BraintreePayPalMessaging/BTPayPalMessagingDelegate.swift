@@ -1,22 +1,22 @@
 import Foundation
 import PayPalMessages
 
-/// Protocol for `BTPayPalMessagingView` events
-/// - Warning: This module is in beta. It's public API may change or be removed in future releases.
+/// Receives events from a ``BTPayPalMessagingView``.
+/// - Warning: This module is in beta. Its public API may change or be removed in future releases.
 public protocol BTPayPalMessagingDelegate: AnyObject {
 
-    /// Function invoked when the message is tapped
+    /// Called when the customer taps the message.
     func didSelect(_ payPalMessagingView: BTPayPalMessagingView)
 
-    /// Function invoked when a user has begun the PayPal Credit application
+    /// Called when the customer begins the PayPal Credit application.
     func willApply(_ payPalMessagingView: BTPayPalMessagingView)
 
-    /// Function invoked when the message first starts to fetch data
+    /// Called when the message starts to fetch its data, before it appears.
     func willAppear(_ payPalMessagingView: BTPayPalMessagingView)
 
-    /// Function invoked when the message has rendered
+    /// Called when the message has rendered.
     func didAppear(_ payPalMessagingView: BTPayPalMessagingView)
 
-    /// Function invoked when the message encounters an error
+    /// Called when the message encounters an error, such as a failure to fetch the Braintree configuration. See ``BTPayPalMessagingError``.
     func onError(_ payPalMessagingView: BTPayPalMessagingView, error: Error)
 }
