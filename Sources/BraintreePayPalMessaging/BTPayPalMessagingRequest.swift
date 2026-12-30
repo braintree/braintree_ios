@@ -20,7 +20,7 @@ public struct BTPayPalMessagingRequest {
     
     /// Initializes a `BTPayPalMessagingRequest`.
     /// - Parameters:
-    ///   - amount: Optional. Price expressed in cents amount based on the current context (i.e. individual product price vs total cart price)
+    ///   - amount: Optional. Price in the major unit of the currency (for example, `100.00` for $100.00), based on the current context (i.e. individual product price vs total cart price)
     ///   - pageType: Optional. Message screen location (e.g. product, cart, home)
     ///   - offerType: Optional. Preferred message offer to display
     ///   - buyerCountry: Optional. Consumer's country (Integrations must be approved by PayPal to use this option)
