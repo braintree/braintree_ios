@@ -4,7 +4,7 @@ Accept Venmo payments.
 
 ## Overview
 
-`BraintreeVenmo` lets customers pay with Venmo. The SDK switches to the Venmo app, where the customer approves the payment, and then returns to your app with a payment method nonce that you send to your server.
+`BraintreeVenmo` lets customers pay with Venmo. The SDK opens a Venmo universal link, so the customer approves the payment in the Venmo app, or on the web if the app isn't installed. The customer then returns to your app with a payment method nonce that you send to your server.
 
 Add `BraintreeVenmo` to your target alongside `BraintreeCore`.
 
@@ -45,9 +45,9 @@ The client registers itself with `BTAppContextSwitcher` in `BraintreeCore`. Forw
 
 To vault the Venmo account from the client, use `.multiUse` as the ``BTVenmoPaymentMethodUsage``, set `vault` to `true` on the request, and authorize the client with a client token created with a customer ID. A single-use nonce can't be vaulted.
 
-### Send customers to the App Store
+### Encourage customers to install the Venmo app
 
-If the app switch to Venmo can't complete, for example because the Venmo app isn't installed, tokenization fails with ``BTVenmoError/appSwitchFailed``. Call `openVenmoAppPageInAppStore()` on the client to send the customer to the Venmo app's App Store page.
+The Venmo app isn't required: if it isn't installed, customers complete the payment on the web. To let customers install the app, for example from a prompt in your checkout, call `openVenmoAppPageInAppStore()` on the client to open the Venmo app's App Store page.
 
 ## Topics
 
