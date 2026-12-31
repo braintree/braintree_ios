@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Venmo payment button style options
+/// Color options for the Venmo button.
 public enum VenmoButtonColor: PaymentButtonColorProtocol {
 
     /// The blue Venmo button style (Venmo exclusive)

@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Color options for the PayPal Pay Later button.
 public enum PayPalPayLaterButtonColor: PaymentButtonColorProtocol {
     
     /// The default PayPal Pay Later button color

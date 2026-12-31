@@ -43,7 +43,7 @@ public struct VenmoButton: View {
     ///   - universalLink: Required. The URL for the Venmo app to redirect to after user authentication completes.
     ///   - request: Required. A Venmo request.
     ///   - color: Optional. The desired button color with corresponding Venmo logo. Defaults to `.blue`.
-    ///   - width: Optional. The width of the button. Defaults to 300px.
+    ///   - width: Optional. The width of the button. Defaults to 300 points. The width is clamped between 131 and 300 points.
     ///   - completion: The completion handler to handle Venmo tokenize request success or failure on button press
     public init(
         authorization: String,
@@ -62,6 +62,7 @@ public struct VenmoButton: View {
         self.apiClient = BTAPIClient(authorization: authorization)
     }
 
+    /// The content of the Venmo button.
     public var body: some View {
         PaymentButtonView(
             color: color ?? .blue,
