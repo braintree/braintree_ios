@@ -1,10 +1,13 @@
-import XCTest
+import Testing
+import Foundation
 @testable import BraintreeSEPADirectDebit
 @testable import BraintreeCore
 
-class CreateMandateResult_Tests: XCTestCase {
+@Suite("CreateMandateResult")
+struct CreateMandateResult_Tests {
 
-    func testInitWithJSON() throws {
+    @Test("init(json:) parses the create mandate response")
+    func initWithJSON_parsesResponse() {
         let jsonString = """
         {
             "message": {
@@ -23,16 +26,22 @@ class CreateMandateResult_Tests: XCTestCase {
         }
         """
 
-        let json = BTJSON(data: jsonString.data(using: String.Encoding.utf8)!)
-        let result = CreateMandateResult(json: json)
+        let result = CreateMandateResult(json: BTJSON(data: Data(jsonString.utf8)))
 
-        XCTAssertEqual(result.bankReferenceToken, "QkEtNE41NkpHTjgyQTlZQQ")
-        XCTAssertEqual(result.ibanLastFour, "4020")
-        XCTAssertEqual(result.customerID, "FE08BE5DFE6445A08429")
-        XCTAssertEqual(result.mandateType, "ONE_OFF")
-        XCTAssertEqual(
-            result.approvalURL,
-            "https://api.test19.stage.paypal.com/directdebit/mandate/authorize?cart_id=3M4823521V931154L&auth_code=C21_A.AAfdeSkAgu3HOvz2APRL9II1frofQCtCCwnCWJuSTDxy46cC1X7C3DQwJjanPG9j578EIYVHpl12GLAptqwl7AMAQB6eQA"
+        #expect(result.bankReferenceToken == "QkEtNE41NkpHTjgyQTlZQQ")
+        #expect(result.ibanLastFour == "4020")
+        #expect(result.customerID == "FE08BE5DFE6445A08429")
+        #expect(result.mandateType == "ONE_OFF")
+        #expect(
+            result.approvalURL
+            == "https://api.test19.stage.paypal.com/directdebit/mandate/authorize?cart_id=3M4823521V931154L&auth_code=C21_A.AAfdeSkAgu3HOvz2APRL9II1frofQCtCCwnCWJuSTDxy46cC1X7C3DQwJjanPG9j578EIYVHpl12GLAptqwl7AMAQB6eQA"
         )
+    }
+
+    @Test("init(json:) treats a missing approval URL as an already approved mandate")
+    func initWithJSON_missingApprovalURL_defaultsToAlreadyApproved() {
+        let result = CreateMandateResult(json: BTJSON(value: ["message": ["body": ["sepaDebitAccount": [:]]]]))
+
+        #expect(result.approvalURL == CreateMandateResult.mandateAlreadyApprovedURLString)
     }
 }
