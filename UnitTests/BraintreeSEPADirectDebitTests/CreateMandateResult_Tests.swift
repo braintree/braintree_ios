@@ -7,7 +7,7 @@ import Foundation
 struct CreateMandateResult_Tests {
 
     @Test("init(json:) parses the create mandate response")
-    func initWithJSON_parsesResponse() throws {
+    func initWithJSON_parsesResponse() {
         let jsonString = """
         {
             "message": {
@@ -25,9 +25,8 @@ struct CreateMandateResult_Tests {
             }
         }
         """
-        let data = try #require(jsonString.data(using: .utf8))
 
-        let result = CreateMandateResult(json: BTJSON(data: data))
+        let result = CreateMandateResult(json: BTJSON(data: Data(jsonString.utf8)))
 
         #expect(result.bankReferenceToken == "QkEtNE41NkpHTjgyQTlZQQ")
         #expect(result.ibanLastFour == "4020")
