@@ -48,7 +48,7 @@ class ProductViewController: UIViewController, BTPayPalMessagingDelegate {
 }
 ```
 
-In SwiftUI, use ``BTPayPalMessagingView/Representable`` instead.
+In SwiftUI, use ``BTPayPalMessagingView.Representable`` instead.
 
 ### Customize the message
 
