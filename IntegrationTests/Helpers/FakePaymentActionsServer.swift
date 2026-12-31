@@ -1,6 +1,7 @@
 import Foundation
 import CardinalMobile
 import OHHTTPStubs
+import OHHTTPStubsSwift
 @testable import BraintreePaymentActions
 
 /// Stands in for the Payment Actions GraphQL server, which isn't deployed to sandbox yet, so the

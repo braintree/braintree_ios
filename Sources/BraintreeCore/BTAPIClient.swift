@@ -88,6 +88,17 @@ import UIKit
        
     /// :nodoc: This method is exposed for internal Braintree use only. Do not use. It is not covered by Semantic Versioning and may change or be removed at any time.
     ///
+    /// Closes pooled network connections on all HTTP sessions so the next request opens a fresh connection.
+    /// Call after returning from an app switch, when pooled connections may have gone stale (`NSURLErrorNetworkConnectionLost`, -1005).
+    @_documentation(visibility: private)
+    public func resetConnections() async {
+        await http?.resetConnections()
+        await graphQLHTTP?.resetConnections()
+        await payPalHTTP?.resetConnections()
+    }
+
+    /// :nodoc: This method is exposed for internal Braintree use only. Do not use. It is not covered by Semantic Versioning and may change or be removed at any time.
+    ///
     /// Perfom an HTTP GET on a URL composed of the configured from environment and the given path.
     /// - Parameters:
     ///   - path: The endpoint URI path.
