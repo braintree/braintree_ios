@@ -1,21 +1,29 @@
 import Foundation
 
+/// Errors associated with Shopper Insights.
 public enum BTShopperInsightsError: Int, Error, CustomNSError, LocalizedError, Equatable {
-    
-    /// 0. A nil body was returned from the payment method request and no error was returned.
+
+    /// The payment method request returned no body and no error.
+    ///
+    /// Error code `0`.
     case emptyBodyReturned
 
-    /// 1. Invalid authorization type
+    /// The authorization is invalid. Shopper Insights can only be used with a client token.
+    ///
+    /// Error code `1`.
     case invalidAuthorization
 
+    /// The error domain for ``BTShopperInsightsError``.
     public static var errorDomain: String {
         "com.braintreepayments.BTShopperInsightsErrorDomain"
     }
-    
+
+    /// The numeric error code for this error.
     public var errorCode: Int {
         rawValue
     }
-    
+
+    /// A localized description of the error.
     public var errorDescription: String? {
         switch self {
         case .emptyBodyReturned:

@@ -1,12 +1,12 @@
 import Foundation
 
-/// A single payment recommendation
-/// - Warning: This feature is in beta. It's public API may change or be removed in future releases.
+/// A single payment recommendation.
+/// - Warning: This feature is in beta. Its public API may change or be removed in future releases.
 public struct BTPaymentOptions {
 
-    /// The payment option type
+    /// The recommended payment option, such as PayPal or Venmo.
     public let paymentOption: String
-    
-    /// The rank of the payment option
+
+    /// The priority of this option relative to the other recommendations.
     public let recommendedPriority: Int
 }
