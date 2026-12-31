@@ -3,7 +3,7 @@ import Foundation
 /// Used to initialize a `BTPayPalMessagingView`
 /// This feature is currently only supported for buyers located in the US. For merchants domiciled outside of the US
 /// please set the `buyerCountry` to display messaging to US based buyers.
-/// - Warning: This module is in beta. It's public API may change or be removed in future releases.
+/// - Warning: This module is in beta. Its public API may change or be removed in future releases.
 public struct BTPayPalMessagingRequest {
     
     // MARK: - Internal Properties
@@ -18,9 +18,9 @@ public struct BTPayPalMessagingRequest {
     
     // MARK: - Initializer
     
-    /// Initialize a `BTPayPalMessaging`
+    /// Initializes a `BTPayPalMessagingRequest`.
     /// - Parameters:
-    ///   - amount: Optional. Price expressed in cents amount based on the current context (i.e. individual product price vs total cart price)
+    ///   - amount: Optional. Price in the major unit of the currency (for example, `100.00` for $100.00), based on the current context (i.e. individual product price vs total cart price)
     ///   - pageType: Optional. Message screen location (e.g. product, cart, home)
     ///   - offerType: Optional. Preferred message offer to display
     ///   - buyerCountry: Optional. Consumer's country (Integrations must be approved by PayPal to use this option)

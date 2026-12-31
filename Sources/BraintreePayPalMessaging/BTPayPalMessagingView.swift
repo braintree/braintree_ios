@@ -4,11 +4,12 @@ import PayPalMessages
 import BraintreeCore
 
 /// Use `BTPayPalMessagingView` to display PayPal messages to promote offers such as Pay Later and PayPal Credit to customers.
-/// - Warning: This module is in beta. It's public API may change or be removed in future releases.
+/// - Warning: This module is in beta. Its public API may change or be removed in future releases.
 public class BTPayPalMessagingView: UIView {
 
     // MARK: - Properties
 
+    /// The delegate that receives events from the message view.
     public weak var delegate: BTPayPalMessagingDelegate?
 
     var messageView: PayPalMessageView?
@@ -105,7 +106,7 @@ public class BTPayPalMessagingView: UIView {
 
 public extension BTPayPalMessagingView {
 
-    /// PayPal Messaging for SwiftUI
+    /// A SwiftUI wrapper for ``BTPayPalMessagingView``.
     struct Representable: UIViewRepresentable {
 
         private let apiClient: BTAPIClient
@@ -113,7 +114,7 @@ public extension BTPayPalMessagingView {
 
         private var request = BTPayPalMessagingRequest()
         
-        ///  Initializes a `BTPayPalMessagingView`.
+        /// Initializes a SwiftUI PayPal Messaging view.
         /// - Parameters:
         ///   - authorization: A valid client token or tokenization key used to authorize API calls.
         ///   - request: an optional `BTPayPalMessagingRequest`
@@ -130,6 +131,7 @@ public extension BTPayPalMessagingView {
 
         // MARK: - UIViewRepresentable Methods
 
+        /// Creates and starts the underlying ``BTPayPalMessagingView``.
         public func makeUIView(context: Context) -> BTPayPalMessagingView {
             let payPalMessagingView = BTPayPalMessagingView(authorization: apiClient.authorization.originalValue)
             payPalMessagingView.start(request)
@@ -137,6 +139,7 @@ public extension BTPayPalMessagingView {
             return payPalMessagingView
         }
 
+        /// Updates the underlying ``BTPayPalMessagingView``.
         public func updateUIView(_ view: BTPayPalMessagingView, context: Context) {
             view.apiClient = apiClient
         }
@@ -147,23 +150,28 @@ public extension BTPayPalMessagingView {
 
 extension BTPayPalMessagingView: PayPalMessageViewEventDelegate, PayPalMessageViewStateDelegate {
 
+    /// Called by the PayPal message view when the customer taps the message. Forwards to ``BTPayPalMessagingDelegate/didSelect(_:)``.
     public func onClick(_ paypalMessageView: PayPalMessages.PayPalMessageView) {
         delegate?.didSelect(self)
     }
 
+    /// Called by the PayPal message view when the customer begins the PayPal Credit application. Forwards to ``BTPayPalMessagingDelegate/willApply(_:)``.
     public func onApply(_ paypalMessageView: PayPalMessages.PayPalMessageView) {
         delegate?.willApply(self)
     }
 
+    /// Called by the PayPal message view when it starts loading. Forwards to ``BTPayPalMessagingDelegate/willAppear(_:)``.
     public func onLoading(_ paypalMessageView: PayPalMessages.PayPalMessageView) {
         delegate?.willAppear(self)
     }
 
+    /// Called by the PayPal message view when it has rendered. Forwards to ``BTPayPalMessagingDelegate/didAppear(_:)``.
     public func onSuccess(_ paypalMessageView: PayPalMessages.PayPalMessageView) {
         apiClient.sendAnalyticsEvent(BTPayPalMessagingAnalytics.succeeded)
         delegate?.didAppear(self)
     }
 
+    /// Called by the PayPal message view when it encounters an error. Forwards to ``BTPayPalMessagingDelegate/onError(_:error:)``.
     public func onError(_ paypalMessageView: PayPalMessages.PayPalMessageView, error: PayPalMessages.PayPalMessageError) {
         apiClient.sendAnalyticsEvent(BTPayPalMessagingAnalytics.failed, errorDescription: error.localizedDescription)
         delegate?.onError(self, error: error)
