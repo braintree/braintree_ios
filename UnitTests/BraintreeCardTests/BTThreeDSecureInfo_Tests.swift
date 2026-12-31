@@ -1,9 +1,12 @@
-import XCTest
+import Testing
 import BraintreeCore
 @testable import BraintreeCard
 
-class BTThreeDSecureInfo_Tests: XCTestCase {
-    func testParsesJson() {
+@Suite("BTThreeDSecureInfo")
+struct BTThreeDSecureInfo_Tests {
+
+    @Test("init(json:) parses all fields")
+    func initWithJSON_parsesAllFields() {
         let json = BTJSON(
             value: [
                 "acsTransactionId": "fake-acs-transaction-id",
@@ -31,23 +34,23 @@ class BTThreeDSecureInfo_Tests: XCTestCase {
         )
         let info = BTThreeDSecureInfo(json: json)
         
-        XCTAssertEqual("fake-acs-transaction-id", info.acsTransactionID)
-        XCTAssertEqual("fake-cavv", info.cavv)
-        XCTAssertEqual("fake-txn-id", info.dsTransactionID)
-        XCTAssertEqual("07", info.eciFlag)
-        XCTAssertEqual("Y", info.enrolled)
-        XCTAssertEqual("U", info.paresStatus)
-        XCTAssertEqual("lookup_enrolled", info.status)
-        XCTAssertEqual("3fg8syh4nsmq3nzrmv", info.threeDSecureAuthenticationID)
-        XCTAssertEqual("fake-threedsecure-server-transaction-id", info.threeDSecureServerTransactionID)
-        XCTAssertEqual("2.2.0", info.threeDSecureVersion)
-        XCTAssertEqual("fake-xid", info.xid)
-        XCTAssertTrue(info.liabilityShiftPossible)
-        XCTAssertFalse(info.liabilityShifted)
-        XCTAssertTrue(info.wasVerified)
-        XCTAssertEqual("Y", info.authenticationTransactionStatus)
-        XCTAssertEqual("02", info.authenticationTransactionStatusReason)
-        XCTAssertEqual("N", info.lookupTransactionStatus)
-        XCTAssertEqual("01", info.lookupTransactionStatusReason)
+        #expect(info.acsTransactionID == "fake-acs-transaction-id")
+        #expect(info.cavv == "fake-cavv")
+        #expect(info.dsTransactionID == "fake-txn-id")
+        #expect(info.eciFlag == "07")
+        #expect(info.enrolled == "Y")
+        #expect(info.paresStatus == "U")
+        #expect(info.status == "lookup_enrolled")
+        #expect(info.threeDSecureAuthenticationID == "3fg8syh4nsmq3nzrmv")
+        #expect(info.threeDSecureServerTransactionID == "fake-threedsecure-server-transaction-id")
+        #expect(info.threeDSecureVersion == "2.2.0")
+        #expect(info.xid == "fake-xid")
+        #expect(info.liabilityShiftPossible)
+        #expect(!info.liabilityShifted)
+        #expect(info.wasVerified)
+        #expect(info.authenticationTransactionStatus == "Y")
+        #expect(info.authenticationTransactionStatusReason == "02")
+        #expect(info.lookupTransactionStatus == "N")
+        #expect(info.lookupTransactionStatusReason == "01")
     }
 }
