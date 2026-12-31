@@ -1,11 +1,13 @@
-import XCTest
+import Testing
 @testable import BraintreeCard
 
-final class BTCardAnalytics_Tests: XCTestCase {
-    
-    func test_tokenizeAnalyticEvents_sendExpectedEventNames() {
-        XCTAssertEqual(BTCardAnalytics.cardTokenizeStarted, "card:tokenize:started")
-        XCTAssertEqual(BTCardAnalytics.cardTokenizeFailed, "card:tokenize:failed")
-        XCTAssertEqual(BTCardAnalytics.cardTokenizeSucceeded, "card:tokenize:succeeded")
+@Suite("BTCardAnalytics")
+struct BTCardAnalytics_Tests {
+
+    @Test("tokenize analytics events use the expected names")
+    func tokenizeAnalyticEvents_haveExpectedEventNames() {
+        #expect(BTCardAnalytics.cardTokenizeStarted == "card:tokenize:started")
+        #expect(BTCardAnalytics.cardTokenizeFailed == "card:tokenize:failed")
+        #expect(BTCardAnalytics.cardTokenizeSucceeded == "card:tokenize:succeeded")
     }
 }
