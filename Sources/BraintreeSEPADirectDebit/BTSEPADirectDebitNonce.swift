@@ -1,7 +1,7 @@
 import Foundation
 import BraintreeCore
 
-/// A  payment method nonce representing a SEPA Direct Debit payment.
+/// A payment method nonce representing a SEPA Direct Debit payment.
 @objcMembers public class BTSEPADirectDebitNonce: BTPaymentMethodNonce {
 
     /// The IBAN last four characters.
@@ -10,7 +10,7 @@ import BraintreeCore
     /// The customer ID.
     public let customerID: String?
     
-    /// The `BTSEPADebitMandateType`.
+    /// The ``BTSEPADirectDebitMandateType`` of the mandate.
     public let mandateType: BTSEPADirectDebitMandateType?
        
     init?(json: BTJSON) {

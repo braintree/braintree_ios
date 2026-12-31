@@ -1,43 +1,64 @@
 import Foundation
 
-///  Error details associated with SEPA Direct Debit.
+/// Error details associated with SEPA Direct Debit.
 public enum BTSEPADirectDebitError: Int, Error, CustomNSError, LocalizedError, Equatable {
 
-    /// 0. Unknown error
+    /// An unknown error occurred.
+    ///
+    /// Error code `0`.
     case unknown
 
-    /// 1. SEPA Direct Debit flow was canceled by the user.
+    /// The customer canceled the SEPA Direct Debit flow.
+    ///
+    /// Error code `1`.
     case webFlowCanceled
 
-    /// 2. The URL returned from the web flow was invalid.
+    /// The URL returned from the web flow was invalid.
+    ///
+    /// Error code `2`.
     case resultURLInvalid
 
-    /// 3. The result of the create mandate request was nil and no error was returned.
+    /// The result of the create mandate request was nil and no error was returned.
+    ///
+    /// Error code `3`.
     case resultReturnedNil
 
-    /// 4. The approval URL is invalid.
+    /// The approval URL is invalid.
+    ///
+    /// Error code `4`.
     case approvalURLInvalid
 
-    /// 5. The web authentication session result was nil and no error was returned.
+    /// The web authentication session result was nil and no error was returned.
+    ///
+    /// Error code `5`.
     case authenticationResultNil
     
-    /// 6. A body was not returned from the API during the request.
+    /// A body was not returned from the API during the request.
+    ///
+    /// Error code `6`.
     case noBodyReturned
 
-    /// 7. Unable to create BTSEPADirectDebitNonce
+    /// Unable to create a ``BTSEPADirectDebitNonce``.
+    ///
+    /// Error code `7`.
     case failedToCreateNonce
 
-    /// 8. Deallocated BTSEPADirectDebitClient
+    /// The ``BTSEPADirectDebitClient`` was deallocated.
+    ///
+    /// Error code `8`.
     case deallocated
 
+    /// The error domain for ``BTSEPADirectDebitError``.
     public static var errorDomain: String {
         "com.braintreepayments.SEPADirectDebitErrorDomain"
     }
 
+    /// The numeric error code for this error.
     public var errorCode: Int {
         rawValue
     }
 
+    /// A localized description of the error.
     public var errorDescription: String? {
         switch self {
         case .unknown:

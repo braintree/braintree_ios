@@ -3,6 +3,8 @@ import AuthenticationServices
 import BraintreeCore
 
 /// Used to integrate with SEPA Direct Debit.
+///
+/// Call `tokenize` with a ``BTSEPADirectDebitRequest`` to present the SEPA mandate to the customer and get a ``BTSEPADirectDebitNonce``.
 @objc public class BTSEPADirectDebitClient: BTWebAuthenticationSessionClient {
 
     // MARK: - Internal Properties
@@ -16,7 +18,7 @@ import BraintreeCore
 
     // MARK: - Initializers
 
-    ///  Creates a SEPA Direct Debit client.
+    /// Creates a SEPA Direct Debit client.
     /// - Parameter authorization: A valid client token or tokenization key used to authorize API calls
     @objc(initWithAuthorization:)
     public init(authorization: String) {
@@ -37,10 +39,10 @@ import BraintreeCore
 
     // MARK: - Public Methods
     
-    /// Initiates an `ASWebAuthenticationSession` to display a mandate to the user. Upon successful mandate creation, tokenizes the payment method and returns a result
+    /// Initiates an `ASWebAuthenticationSession` to display a mandate to the user. Upon successful mandate creation, tokenizes the payment method and returns a result.
     /// - Parameters:
-    ///   - request: a `BTSEPADirectDebitRequest`
-    ///   - completion: This completion will be invoked exactly once when tokenization is complete or an error occurs
+    ///   - request: A ``BTSEPADirectDebitRequest``.
+    ///   - completion: This completion will be invoked exactly once when tokenization is complete or an error occurs.
     @objc(tokenizeWithSEPADirectDebitRequest:completion:)
     public func tokenize(
         _ request: BTSEPADirectDebitRequest,
@@ -57,9 +59,9 @@ import BraintreeCore
     }
 
     /// Initiates an `ASWebAuthenticationSession` to display a mandate to the user. Upon successful mandate creation, tokenizes the payment method and returns a result
-    /// - Parameter request: a `BTSEPADebitRequest`
-    /// - Returns: A `BTSEPADirectDebitNonce` if successful
-    /// - Throws: An `Error` describing the failure
+    /// - Parameter request: A ``BTSEPADirectDebitRequest``.
+    /// - Returns: A ``BTSEPADirectDebitNonce`` if successful.
+    /// - Throws: An `Error` describing the failure.
     public func tokenize(_ request: BTSEPADirectDebitRequest) async throws -> BTSEPADirectDebitNonce {
         apiClient.sendAnalyticsEvent(BTSEPADirectAnalytics.tokenizeStarted)
         do {
